@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+src-tauri/target
+.DS_Store
+*.local
+*.log
+.vscode/*
+!.vscode/extensions.json
+coverage

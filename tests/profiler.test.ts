@@ -117,8 +117,8 @@ describe('profiler & mCleaner (7-class dirty data + M consistency)', () => {
 
     const inlineM = buildInlineTableM(
       [
-        { name: '日期', originalName: '日期', dataType: 'dateTime', nullable: false, uniqueCount: 1, sampleValues: [] },
-        { name: '金额', originalName: '金额', dataType: 'double', nullable: false, uniqueCount: 1, sampleValues: [] },
+        { name: '日期', dataType: 'dateTime' },
+        { name: '金额', dataType: 'double' },
       ],
       [{ 日期: '2025-01-01', 金额: 1234.5 }],
     );

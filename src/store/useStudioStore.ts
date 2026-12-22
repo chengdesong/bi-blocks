@@ -11,9 +11,9 @@ import type {
   TemplateManifest,
 } from '../types/blueprint';
 import type { DissectReport } from '../types/dissector';
-import { createDemoWorkbookBuffer, DEMO_FILE_NAME, DEMO_PROJECT_NAME } from '../engine/demoData';
+import { createDemoRawSheets, DEMO_PROJECT_NAME } from '../engine/demoData';
 import type { ActiveFilters } from '../engine/previewEvaluator';
-import { applyCleaningStepsToRows, buildHeuristicBlueprint, profileUploadedFiles } from '../engine/profiler';
+import { applyCleaningStepsToRows, buildHeuristicBlueprint, profileRawSheets, profileUploadedFiles } from '../engine/profiler';
 import { resolveTemplate } from '../engine/templates';
 import { validateAndApplyBlueprintPatch } from '../services/aiClient';
 import { loadAiConfig, loadUserTemplates, saveAiConfig, saveUserTemplates } from '../services/platform';
@@ -53,6 +53,7 @@ interface StudioState {
   aiSettingsOpen: boolean;
   pbiGuideOpen: boolean;
   toastMessage: string | null;
+  lastError: string | null;
 
   // Actions
   setActiveTab: (tab: StudioTab) => void;
@@ -61,6 +62,7 @@ interface StudioState {
   setAiSettingsOpen: (open: boolean) => void;
   setPbiGuideOpen: (open: boolean) => void;
   showToast: (msg: string) => void;
+  clearLastError: () => void;
   initPersistentState: () => Promise<void>;
 
   loadDemoProject: () => void;
@@ -160,12 +162,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   aiSettingsOpen: false,
   pbiGuideOpen: false,
   toastMessage: null,
+  lastError: null,
 
   setActiveTab: (tab) => set({ activeTab: tab }),
   setWizardStep: (step) => set({ wizardStep: step }),
   setRightDrawerMode: (mode) => set({ rightDrawerMode: mode }),
   setAiSettingsOpen: (open) => set({ aiSettingsOpen: open }),
   setPbiGuideOpen: (open) => set({ pbiGuideOpen: open }),
+  clearLastError: () => set({ lastError: null }),
   showToast: (msg) => {
     set({ toastMessage: msg });
     setTimeout(() => {
@@ -179,64 +183,87 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   loadDemoProject: () => {
-    const bytes = createDemoWorkbookBuffer();
-    const { plan, rawTables } = profileUploadedFiles([{ name: DEMO_FILE_NAME, bytes }], 'demo');
-    const cleanedTables = buildCleanedMap(plan, rawTables);
-    const { selectedTemplateIds, selectedThemeId, dataMode, extractConformedDims } = get();
-    const bp = buildHeuristicBlueprint(plan, cleanedTables, {
-      projectName: DEMO_PROJECT_NAME,
-      templateIds: selectedTemplateIds,
-      themeId: selectedThemeId,
-      dataMode,
-      extractConformedDims,
-    });
-    set({
-      projectName: DEMO_PROJECT_NAME,
-      cleaningPlan: plan,
-      rawTables,
-      cleanedTables,
-      activeTableId: plan.tables[0]?.id ?? null,
-      blueprint: bp,
-      undoStack: [],
-      redoStack: [],
-      selectedPageIndex: 0,
-      selectedSlotKey: null,
-      activeFilters: {},
-      wizardStep: 2,
-    });
-    get().showToast('已载入内置「星河零售」演示数据（含 7 类典型脏数据）');
+    set({ lastError: null });
+    try {
+      const { plan, rawTables } = profileRawSheets(createDemoRawSheets(), 'demo');
+      if (plan.tables.length === 0) {
+        const msg = '内置演示数据初始化失败：未生成任何工作表';
+        set({ lastError: msg });
+        get().showToast(msg);
+        return;
+      }
+      const cleanedTables = buildCleanedMap(plan, rawTables);
+      const { selectedTemplateIds, selectedThemeId, dataMode, extractConformedDims } = get();
+      const bp = buildHeuristicBlueprint(plan, cleanedTables, {
+        projectName: DEMO_PROJECT_NAME,
+        templateIds: selectedTemplateIds,
+        themeId: selectedThemeId,
+        dataMode,
+        extractConformedDims,
+      });
+      set({
+        projectName: DEMO_PROJECT_NAME,
+        cleaningPlan: plan,
+        rawTables,
+        cleanedTables,
+        activeTableId: plan.tables[0]?.id ?? null,
+        blueprint: bp,
+        undoStack: [],
+        redoStack: [],
+        selectedPageIndex: 0,
+        selectedSlotKey: null,
+        activeFilters: {},
+        wizardStep: 2,
+        lastError: null,
+      });
+      get().showToast('已载入内置「星河零售」演示数据（含 7 类典型脏数据）');
+    } catch (err) {
+      const msg = `载入演示数据失败：${err instanceof Error ? err.message : String(err)}`;
+      set({ lastError: msg });
+      get().showToast(msg);
+    }
   },
 
   ingestFiles: (files) => {
-    const { plan, rawTables } = profileUploadedFiles(files, 'local_files');
-    if (plan.tables.length === 0) {
-      get().showToast('未检测到有效数据工作表，请检查 Excel/CSV 文件。');
-      return;
+    set({ lastError: null });
+    try {
+      const { plan, rawTables } = profileUploadedFiles(files, 'local_files');
+      if (plan.tables.length === 0) {
+        const msg = '未检测到有效数据工作表，请检查 Excel/CSV 文件格式（需至少含 2 行内容）。';
+        set({ lastError: msg });
+        get().showToast(msg);
+        return;
+      }
+      const cleanedTables = buildCleanedMap(plan, rawTables);
+      const baseName = files[0].name.replace(/\.[^.]+$/, '') || '经营分析看板';
+      const bp = buildHeuristicBlueprint(plan, cleanedTables, {
+        projectName: baseName,
+        templateIds: get().selectedTemplateIds,
+        themeId: get().selectedThemeId,
+        dataMode: get().dataMode,
+        extractConformedDims: get().extractConformedDims,
+      });
+      set({
+        projectName: baseName,
+        cleaningPlan: plan,
+        rawTables,
+        cleanedTables,
+        activeTableId: plan.tables[0]?.id ?? null,
+        blueprint: bp,
+        undoStack: [],
+        redoStack: [],
+        selectedPageIndex: 0,
+        selectedSlotKey: null,
+        activeFilters: {},
+        wizardStep: 2,
+        lastError: null,
+      });
+      get().showToast(`已解析 ${plan.tables.length} 张数据表并完成 7 类脏数据体检`);
+    } catch (err) {
+      const msg = `解析文件失败：${err instanceof Error ? err.message : String(err)}`;
+      set({ lastError: msg });
+      get().showToast(msg);
     }
-    const cleanedTables = buildCleanedMap(plan, rawTables);
-    const baseName = files[0].name.replace(/\.[^.]+$/, '') || '经营分析看板';
-    const bp = buildHeuristicBlueprint(plan, cleanedTables, {
-      projectName: baseName,
-      templateIds: get().selectedTemplateIds,
-      themeId: get().selectedThemeId,
-      dataMode: get().dataMode,
-      extractConformedDims: get().extractConformedDims,
-    });
-    set({
-      projectName: baseName,
-      cleaningPlan: plan,
-      rawTables,
-      cleanedTables,
-      activeTableId: plan.tables[0]?.id ?? null,
-      blueprint: bp,
-      undoStack: [],
-      redoStack: [],
-      selectedPageIndex: 0,
-      selectedSlotKey: null,
-      activeFilters: {},
-      wizardStep: 2,
-    });
-    get().showToast(`已解析 ${plan.tables.length} 张数据表并完成 7 类脏数据体检`);
   },
 
   setActiveTableId: (id) => set({ activeTableId: id }),

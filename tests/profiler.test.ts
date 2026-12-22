@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
-import { createDemoWorkbookBuffer, DEMO_FILE_NAME } from '../src/engine/demoData';
+import { createDemoRawSheets, createDemoWorkbookBuffer, DEMO_FILE_NAME } from '../src/engine/demoData';
 import {
   decodeCsvBytes,
+  profileRawSheets,
   profileUploadedFiles,
   applyCleaningStepsToRows,
   buildHeuristicBlueprint,
@@ -36,6 +37,21 @@ describe('profiler & mCleaner (7-class dirty data + M consistency)', () => {
     expect(prodTable).toBeDefined();
     expect(prodTable!.roleHint).toBe('dim');
     expect(prodTable!.cleaningSteps.enableDeduplicate).toBe(true);
+  });
+
+  it('profiles zero-roundtrip raw demo sheets identically to the workbook path', () => {
+    const { plan } = profileRawSheets(createDemoRawSheets(), 'demo');
+    expect(plan.tables.length).toBe(3);
+    const allIssueTypes = new Set(plan.tables.flatMap((t) => t.issues.map((i) => i.type)));
+    expect(allIssueTypes.has('header_offset')).toBe(true);
+    expect(allIssueTypes.has('merged_cells')).toBe(true);
+    expect(allIssueTypes.has('wide_period_columns')).toBe(true);
+    expect(allIssueTypes.has('subtotal_rows')).toBe(true);
+    expect(allIssueTypes.has('dirty_numeric_columns')).toBe(true);
+    expect(allIssueTypes.has('date_columns')).toBe(true);
+    expect(allIssueTypes.has('duplicate_keys')).toBe(true);
+    const salesTable = plan.tables.find((t) => t.sheetName === '销售明细');
+    expect(salesTable?.cleaningSteps.enableDeduplicate).toBe(false);
   });
 
   it('decodes UTF-8 BOM, UTF-8, and GB18030 Chinese CSV bytes accurately', () => {

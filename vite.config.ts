@@ -10,7 +10,7 @@ export default defineConfig({
     strictPort: false,
   },
   build: {
-    target: 'es2022',
+    target: 'es2020',
     outDir: 'dist',
     chunkSizeWarningLimit: 1800,
     rollupOptions: {

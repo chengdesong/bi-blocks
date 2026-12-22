@@ -109,6 +109,36 @@ export async function proxyHttpJson(req: {
   return { status: res.status, text };
 }
 
+export async function pickLocalFiles(options: {
+  title: string;
+  filterName: string;
+  extensions: string[];
+  multiple: boolean;
+}): Promise<{ cancelled: boolean; files: Array<{ name: string; bytes: Uint8Array }> } | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  const picked = await tauriInvoke<Array<{ path: string; content: string; isBase64: boolean }> | null>(
+    'pick_files_with_bytes',
+    {
+      title: options.title,
+      filterName: options.filterName,
+      extensions: options.extensions,
+      multiple: options.multiple,
+    },
+  );
+  if (!picked) {
+    return { cancelled: true, files: [] };
+  }
+  return {
+    cancelled: false,
+    files: picked.map((e) => ({
+      name: e.path,
+      bytes: base64ToBytes(e.content),
+    })),
+  };
+}
+
 export async function pickLocalDirectoryFiles(): Promise<{
   dirName: string;
   files: Map<string, string | Uint8Array>;

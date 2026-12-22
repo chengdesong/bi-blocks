@@ -233,6 +233,84 @@ async fn pick_and_read_dir_files(app: tauri::AppHandle) -> Result<Option<DirRead
 }
 
 #[tauri::command]
+async fn pick_files_with_bytes(
+    app: tauri::AppHandle,
+    title: String,
+    filter_name: String,
+    extensions: Vec<String>,
+    multiple: bool,
+) -> Result<Option<Vec<FileEntry>>, String> {
+    let ext_refs: Vec<&str> = extensions.iter().map(|s| s.as_str()).collect();
+    let mut builder = app.dialog().file().set_title(&title);
+    if !ext_refs.is_empty() {
+        builder = builder.add_filter(&filter_name, &ext_refs);
+    }
+
+    let picked_paths: Option<Vec<PathBuf>> = if multiple {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        builder.pick_files(move |files| {
+            let _ = tx.send(files);
+        });
+        match rx.await.map_err(|_| "文件选择对话框被中断".to_string())? {
+            Some(list) => {
+                let mut out = Vec::with_capacity(list.len());
+                for fp in list {
+                    out.push(
+                        fp.into_path()
+                            .map_err(|e| format!("无法解析所选文件路径: {}", e))?,
+                    );
+                }
+                Some(out)
+            }
+            None => None,
+        }
+    } else {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        builder.pick_file(move |file| {
+            let _ = tx.send(file);
+        });
+        match rx.await.map_err(|_| "文件选择对话框被中断".to_string())? {
+            Some(fp) => Some(vec![fp
+                .into_path()
+                .map_err(|e| format!("无法解析所选文件路径: {}", e))?]),
+            None => None,
+        }
+    };
+
+    let Some(paths) = picked_paths else {
+        return Ok(None);
+    };
+
+    const MAX_BYTES: u64 = 100 * 1024 * 1024;
+    let entries = tokio::task::spawn_blocking(move || -> Result<Vec<FileEntry>, String> {
+        let mut out = Vec::with_capacity(paths.len());
+        for path in paths {
+            let file_name = path
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "file".to_string());
+            let meta = fs::metadata(&path)
+                .map_err(|e| format!("读取文件信息失败（{}）: {}", file_name, e))?;
+            if meta.len() > MAX_BYTES {
+                return Err(format!("文件「{}」超过 100MB 上限，请拆分后导入", file_name));
+            }
+            let bytes =
+                fs::read(&path).map_err(|e| format!("读取文件失败（{}）: {}", file_name, e))?;
+            out.push(FileEntry {
+                path: file_name,
+                content: BASE64.encode(&bytes),
+                is_base64: true,
+            });
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|e| format!("后台读取文件失败: {}", e))??;
+
+    Ok(Some(entries))
+}
+
+#[tauri::command]
 fn load_user_templates_file(app: tauri::AppHandle) -> Result<String, String> {
     let dir = app
         .path()
@@ -267,6 +345,7 @@ pub fn run() {
             open_in_default_app,
             proxy_ai_request,
             pick_and_read_dir_files,
+            pick_files_with_bytes,
             load_user_templates_file,
             save_user_templates_file,
         ])

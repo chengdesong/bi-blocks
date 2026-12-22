@@ -497,6 +497,48 @@ function profileSheet(
   };
 }
 
+export function profileRawSheets(
+  sheets: Array<{
+    fileName: string;
+    sheetName: string;
+    fileFormat: 'xlsx' | 'xls' | 'csv';
+    encoding: string;
+    matrix: unknown[][];
+    verticalMerges: Array<{ startRow: number; endRow: number; col: number }>;
+  }>,
+  sourceType: 'local_files' | 'demo' = 'demo',
+): { plan: CleaningPlan; rawTables: Record<string, RawSheetData> } {
+  const tables: ProfiledTable[] = [];
+  const rawTables: Record<string, RawSheetData> = {};
+  let seq = 1;
+
+  for (const s of sheets) {
+    if (s.matrix.length === 0) continue;
+    const tableId = `tbl_${seq++}`;
+    rawTables[tableId] = {
+      tableId,
+      fileName: s.fileName,
+      sheetName: s.sheetName,
+      matrix: s.matrix,
+      verticalMerges: s.verticalMerges,
+      encoding: s.encoding,
+    };
+    tables.push(
+      profileSheet(tableId, s.fileName, s.sheetName, s.fileFormat, s.encoding, s.matrix, s.verticalMerges),
+    );
+  }
+
+  return {
+    plan: {
+      version: '3.0',
+      sourceType,
+      createdAt: new Date().toISOString(),
+      tables,
+    },
+    rawTables,
+  };
+}
+
 export function profileUploadedFiles(
   files: Array<{ name: string; bytes: Uint8Array }>,
   sourceType: 'local_files' | 'demo' = 'local_files',

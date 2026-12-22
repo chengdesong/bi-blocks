@@ -20,7 +20,7 @@ import {
 } from '../../engine/dissector';
 import { harvestTemplateFromArchive, harvestTemplateFromPbip } from '../../engine/harvester';
 import { requestAiExplainDax } from '../../services/aiClient';
-import { pickLocalDirectoryFiles, triggerBrowserDownload } from '../../services/platform';
+import { pickLocalDirectoryFiles, pickLocalFiles, triggerBrowserDownload } from '../../services/platform';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { DissectedMeasure, HarvestResult } from '../../types/dissector';
 
@@ -52,16 +52,48 @@ export function DissectWorkspace() {
   const [harvestResult, setHarvestResult] = useState<HarvestResult | null>(null);
   const [harvesting, setHarvesting] = useState(false);
 
+  const handleArchiveBytes = async (name: string, bytes: Uint8Array) => {
+    try {
+      const report = await dissectPbixOrPbitArchive(name, bytes);
+      setRawArchive({ name, bytes });
+      setRawPbip(null);
+      setHarvestResult(null);
+      setTplName(name.replace(/\.[^.]+$/, ''));
+      setDissectReport(report);
+      setSubTab('overview');
+      showToast(`已完成 ${name} 拆解（${report.stats.pageCount} 页 / ${report.stats.visualCount} 视觉）`);
+    } catch (err) {
+      showToast(`拆解失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const handleArchiveFile = async (file: File) => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const report = await dissectPbixOrPbitArchive(file.name, bytes);
-    setRawArchive({ name: file.name, bytes });
-    setRawPbip(null);
-    setHarvestResult(null);
-    setTplName(file.name.replace(/\.[^.]+$/, ''));
-    setDissectReport(report);
-    setSubTab('overview');
-    showToast(`已完成 ${file.name} 拆解（${report.stats.pageCount} 页 / ${report.stats.visualCount} 视觉）`);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await handleArchiveBytes(file.name, bytes);
+    } catch (err) {
+      showToast(`读取文件失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const handlePickArchiveFile = async () => {
+    try {
+      const native = await pickLocalFiles({
+        title: '选择 .pbix 或 .pbit 报表文件',
+        filterName: 'Power BI 报表',
+        extensions: ['pbix', 'pbit'],
+        multiple: false,
+      });
+      if (native === null) {
+        fileInputRef.current?.click();
+        return;
+      }
+      if (native.cancelled || native.files.length === 0) return;
+      const f = native.files[0];
+      await handleArchiveBytes(f.name, f.bytes);
+    } catch (err) {
+      showToast(`打开文件对话框失败：${err instanceof Error ? err.message : String(err)}`);
+    }
   };
 
   const handlePickPbipFolder = async () => {
@@ -174,7 +206,11 @@ export function DissectWorkspace() {
             accept=".pbix,.pbit"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) void handleArchiveFile(f);
+              if (f) {
+                void handleArchiveFile(f).finally(() => {
+                  e.target.value = '';
+                });
+              }
             }}
             className="hidden"
           />
@@ -183,12 +219,17 @@ export function DissectWorkspace() {
             type="file"
             webkitdirectory=""
             multiple
-            onChange={(e) => void handleBrowserDirInput(e.target.files)}
+            onChange={(e) => {
+              const files = e.target.files;
+              void handleBrowserDirInput(files).finally(() => {
+                e.target.value = '';
+              });
+            }}
             className="hidden"
           />
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => void handlePickArchiveFile()}
             className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <UploadCloud className="h-3.5 w-3.5 text-blue-700" />

@@ -226,6 +226,12 @@ export function evaluateMeasure(
       raw = act !== null && bud !== null && bud !== 0 ? act / bud : null;
       break;
     }
+    case 'gross_profit': {
+      const rev = evalSub(String(a.revenueMeasure ?? '')).raw;
+      const cost = evalSub(String(a.costMeasure ?? '')).raw;
+      raw = rev !== null && cost !== null ? rev - cost : null;
+      break;
+    }
     case 'gross_margin': {
       const rev = evalSub(String(a.revenueMeasure ?? '')).raw;
       const cost = evalSub(String(a.costMeasure ?? '')).raw;

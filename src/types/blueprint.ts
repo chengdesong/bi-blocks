@@ -140,6 +140,7 @@ export type DaxRecipeName =
   | 'variance_pct'
   | 'achievement_pct'
   // Group 4: Financial specialized
+  | 'gross_profit'
   | 'gross_margin'
   | 'margin_pp_delta'
   | 'semi_additive_eop'

@@ -48,27 +48,23 @@ export async function savePbipToDiskOrZip(
   projectName: string,
   files: Map<string, string | Uint8Array>,
   zipBytes: Uint8Array,
-): Promise<{ mode: 'directory' | 'zip'; path: string }> {
+): Promise<{ mode: 'directory' | 'zip' | 'cancelled'; path: string }> {
   if (isTauriRuntime()) {
-    try {
-      const dialog = await import('@tauri-apps/api/window');
-      void dialog;
-      const entries = [...files.entries()].map(([path, content]) =>
-        typeof content === 'string'
-          ? { path, content, isBase64: false }
-          : { path, content: bytesToBase64(content), isBase64: true },
-      );
-      const baseDir = await tauriInvoke<string | null>('pick_output_directory');
-      if (baseDir) {
-        const pbipPath = await tauriInvoke<string>('write_pbip_directory', {
-          baseDir,
-          entries,
-        });
-        return { mode: 'directory', path: pbipPath };
-      }
-    } catch {
-      // Fallback to zip download
+    const baseDir = await tauriInvoke<string | null>('pick_output_directory');
+    if (!baseDir) {
+      return { mode: 'cancelled', path: '' };
     }
+    const entries = [...files.entries()].map(([path, content]) =>
+      typeof content === 'string'
+        ? { path, content, isBase64: false }
+        : { path, content: bytesToBase64(content), isBase64: true },
+    );
+    const pbipPath = await tauriInvoke<string>('write_pbip_directory', {
+      baseDir,
+      projectName,
+      entries,
+    });
+    return { mode: 'directory', path: pbipPath };
   }
   const fileName = `${projectName}_pbip.zip`;
   triggerBrowserDownload(fileName, zipBytes, 'application/zip');

@@ -54,6 +54,10 @@ export function ExportStep() {
   const handleExport = async () => {
     if (!result) return;
     const saved = await savePbipToDiskOrZip(result.projectName, result.files, result.zipBytes);
+    if (saved.mode === 'cancelled') {
+      showToast('已取消导出');
+      return;
+    }
     setLastExportPath(saved.path);
     showToast(
       saved.mode === 'directory'

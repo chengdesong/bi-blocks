@@ -34,6 +34,7 @@ export const DAX_RECIPE_CATALOG: DaxRecipeInfo[] = [
   { recipe: 'variance_delta', group: 'variance', groupLabel: '03_预算偏差', label: '预实偏差额', defaultFormat: '+#,0;-#,0;0' },
   { recipe: 'variance_pct', group: 'variance', groupLabel: '03_预算偏差', label: '预实偏差率', defaultFormat: '+0.0%;-0.0%;0.0%' },
   { recipe: 'achievement_pct', group: 'variance', groupLabel: '03_预算偏差', label: '目标达成率', defaultFormat: '0.0%' },
+  { recipe: 'gross_profit', group: 'financial', groupLabel: '04_财务专项', label: '毛利额', defaultFormat: '#,0;(#,0);0' },
   { recipe: 'gross_margin', group: 'financial', groupLabel: '04_财务专项', label: '毛利率', defaultFormat: '0.0%' },
   { recipe: 'margin_pp_delta', group: 'financial', groupLabel: '04_财务专项', label: '毛利率百分点差', defaultFormat: '+0.0"pp";-0.0"pp";0.0"pp"' },
   { recipe: 'semi_additive_eop', group: 'financial', groupLabel: '04_财务专项', label: '期末余额', defaultFormat: '#,0' },
@@ -188,6 +189,14 @@ export function compileMeasureDax(
         `VAR vBudget = ${daxMeasure(String(a.budgetMeasure))}`,
         'RETURN',
         'IF(ISBLANK(vBudget) || (NOT ISBLANK(vBudget) && vBudget = 0), BLANK(), DIVIDE(vActual, vBudget))',
+      ].join('\n');
+      break;
+    case 'gross_profit':
+      dax = [
+        `VAR vRev = ${daxMeasure(String(a.revenueMeasure))}`,
+        `VAR vCost = ${daxMeasure(String(a.costMeasure))}`,
+        'RETURN',
+        'IF(NOT ISBLANK(vRev) || NOT ISBLANK(vCost), vRev - vCost, BLANK())',
       ].join('\n');
       break;
     case 'gross_margin':

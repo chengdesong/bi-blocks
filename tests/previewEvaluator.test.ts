@@ -39,24 +39,38 @@ describe('previewEvaluator (real-data offline aggregation + slicer filtering)', 
     const { bp, cleanedMap } = setup();
     const actualM = bp.measures.find((m) => m.name === '实际金额')!;
     const budgetM = bp.measures.find((m) => m.name === '预算金额')!;
+    const revM = bp.measures.find((m) => m.name === '总销售额')!;
+    const costM = bp.measures.find((m) => m.name === '总成本金额')!;
+    const gpM = bp.measures.find((m) => m.name === '毛利额')!;
     const marginM = bp.measures.find((m) => m.name === '毛利率')!;
     const achM = bp.measures.find((m) => m.name === '预算达成率')!;
 
     const totalActual = evaluateMeasure(actualM, bp.measures, cleanedMap, {});
     const totalBudget = evaluateMeasure(budgetM, bp.measures, cleanedMap, {});
+    const totalRev = evaluateMeasure(revM, bp.measures, cleanedMap, {});
+    const totalCost = evaluateMeasure(costM, bp.measures, cleanedMap, {});
+    const totalGp = evaluateMeasure(gpM, bp.measures, cleanedMap, {});
     const totalMargin = evaluateMeasure(marginM, bp.measures, cleanedMap, {});
     const totalAch = evaluateMeasure(achM, bp.measures, cleanedMap, {});
 
     expect(totalActual.raw).toBeGreaterThan(0);
     expect(totalBudget.raw).toBeGreaterThan(0);
+    expect(gpM.recipe).toBe('gross_profit');
+    expect(totalGp.unsupportedRawDax).toBeFalsy();
+    expect(totalGp.raw).toBe(totalRev.raw! - totalCost.raw!);
+    expect(totalGp.raw).toBe(13823100);
+    expect(totalGp.formatted).toBe('13,823,100');
     expect(totalMargin.raw).toBeGreaterThan(0.3);
     expect(totalMargin.raw).toBeLessThan(0.5);
     expect(totalAch.raw).toBeGreaterThan(0.5);
 
-    // Filter to 华东大区 -> actual strictly smaller than total
+    // Filter to 华东大区 -> actual and gross profit strictly smaller than total
     const eastActual = evaluateMeasure(actualM, bp.measures, cleanedMap, { 'Fact_销售明细.大区': ['华东大区'] });
+    const eastGp = evaluateMeasure(gpM, bp.measures, cleanedMap, { 'Fact_销售明细.大区': ['华东大区'] });
     expect(eastActual.raw).toBeGreaterThan(0);
     expect(eastActual.raw!).toBeLessThan(totalActual.raw!);
+    expect(eastGp.raw).toBeGreaterThan(0);
+    expect(eastGp.raw!).toBeLessThan(totalGp.raw!);
 
     // Evaluate chart slot
     const page = bp.pages[0];

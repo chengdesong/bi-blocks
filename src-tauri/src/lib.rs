@@ -47,23 +47,65 @@ fn validate_safe_rel_path(rel: &str) -> Result<PathBuf, String> {
     Ok(clean)
 }
 
-#[tauri::command]
-fn pick_output_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    let folder = app.dialog().file().blocking_pick_folder();
-    Ok(folder.map(|f| f.to_string()))
+fn sanitize_project_dir_name(raw: &str) -> String {
+    let filtered: String = raw
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        .collect();
+    let trimmed = filtered.trim().trim_matches(|c| c == '.' || c == ' ');
+    if trimmed.is_empty() {
+        "BI_Report".to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 #[tauri::command]
-fn write_pbip_directory(base_dir: String, entries: Vec<FileEntry>) -> Result<String, String> {
-    let root = Path::new(&base_dir);
-    if !root.exists() {
-        fs::create_dir_all(root).map_err(|e| format!("无法创建目标目录: {}", e))?;
+async fn pick_output_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |folder| {
+        let _ = tx.send(folder);
+    });
+    let picked = rx
+        .await
+        .map_err(|_| "目录选择对话框被中断".to_string())?;
+    match picked {
+        Some(fp) => {
+            let path = fp
+                .into_path()
+                .map_err(|e| format!("无法解析所选目录路径: {}", e))?;
+            Ok(Some(path.to_string_lossy().to_string()))
+        }
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+fn write_pbip_directory(
+    base_dir: String,
+    project_name: String,
+    entries: Vec<FileEntry>,
+) -> Result<String, String> {
+    let base_root = Path::new(&base_dir);
+    let safe_name = sanitize_project_dir_name(&project_name);
+    let target_root = if base_root
+        .file_name()
+        .and_then(|s| s.to_str())
+        .map(|s| s.eq_ignore_ascii_case(&safe_name))
+        .unwrap_or(false)
+    {
+        base_root.to_path_buf()
+    } else {
+        base_root.join(&safe_name)
+    };
+    if !target_root.exists() {
+        fs::create_dir_all(&target_root).map_err(|e| format!("无法创建目标目录: {}", e))?;
     }
 
     let mut pbip_path: Option<String> = None;
     for entry in entries {
         let rel = validate_safe_rel_path(&entry.path)?;
-        let full = root.join(&rel);
+        let full = target_root.join(&rel);
         if let Some(parent) = full.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("创建子目录失败: {}", e))?;
         }
@@ -80,7 +122,7 @@ fn write_pbip_directory(base_dir: String, entries: Vec<FileEntry>) -> Result<Str
         }
     }
 
-    Ok(pbip_path.unwrap_or_else(|| root.to_string_lossy().to_string()))
+    Ok(pbip_path.unwrap_or_else(|| target_root.to_string_lossy().to_string()))
 }
 
 #[tauri::command]
@@ -163,18 +205,31 @@ fn read_dir_recursive(root: &Path, current: &Path, out: &mut Vec<FileEntry>) -> 
 }
 
 #[tauri::command]
-fn pick_and_read_dir_files(app: tauri::AppHandle) -> Result<Option<DirReadResult>, String> {
-    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+async fn pick_and_read_dir_files(app: tauri::AppHandle) -> Result<Option<DirReadResult>, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |folder| {
+        let _ = tx.send(folder);
+    });
+    let picked = rx
+        .await
+        .map_err(|_| "目录选择对话框被中断".to_string())?;
+    let Some(fp) = picked else {
         return Ok(None);
     };
-    let root_path = PathBuf::from(folder.to_string());
-    let dir_name = root_path
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "ImportedPBIP".to_string());
-    let mut entries = Vec::new();
-    read_dir_recursive(&root_path, &root_path, &mut entries)?;
-    Ok(Some(DirReadResult { dir_name, entries }))
+    let root_path = fp
+        .into_path()
+        .map_err(|e| format!("无法解析所选目录路径: {}", e))?;
+    tokio::task::spawn_blocking(move || {
+        let dir_name = root_path
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "ImportedPBIP".to_string());
+        let mut entries = Vec::new();
+        read_dir_recursive(&root_path, &root_path, &mut entries)?;
+        Ok(Some(DirReadResult { dir_name, entries }))
+    })
+    .await
+    .map_err(|e| format!("后台读取目录失败: {}", e))?
 }
 
 #[tauri::command]

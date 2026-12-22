@@ -1012,9 +1012,9 @@ export function buildHeuristicBlueprint(
       if (revCol) {
         pushM({
           name: '毛利额',
-          recipe: 'raw_dax',
+          recipe: 'gross_profit',
           group: 'financial',
-          args: { expression: `[${primaryRevMeasureName}] - [${costMeasureName}]` },
+          args: { revenueMeasure: primaryRevMeasureName, costMeasure: costMeasureName },
           formatString: '#,0;(#,0);0',
           displayFolder: '04_财务专项',
           description: '收入减成本毛利额',
@@ -1177,7 +1177,7 @@ export function buildHeuristicBlueprint(
 
     const kpiMeasures = measures
       .filter((m) => m.group !== 'html' && m.group !== 'svg')
-      .filter((m) => ['实际金额', primaryRevMeasureName, '毛利率', '预算达成率', '同比增长率', '预实偏差额', '预算金额'].includes(m.name) || m.group === 'base' || m.group === 'time' || m.group === 'variance' || m.group === 'financial')
+      .filter((m) => ['实际金额', primaryRevMeasureName, '毛利额', '毛利率', '预算达成率', '同比增长率', '预实偏差额', '预算金额'].includes(m.name) || m.group === 'base' || m.group === 'time' || m.group === 'variance' || m.group === 'financial')
       .slice(0, 4);
     const kpiNames = kpiMeasures.map((m) => m.name);
 

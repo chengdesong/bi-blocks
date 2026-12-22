@@ -265,7 +265,7 @@ export function validateAndApplyBlueprintPatch(
           id: `m_ai_${Date.now().toString(36)}_${next.measures.length}`,
           name: op.name.trim(),
           recipe: op.recipe as DaxRecipeName,
-          group: op.recipe.startsWith('html_') ? 'html' : op.recipe === 'raw_dax' ? 'custom' : 'base',
+          group: DAX_RECIPE_CATALOG.find((r) => r.recipe === op.recipe)?.group ?? 'base',
           args: op.args ?? {},
           formatString: op.formatString,
           displayFolder: op.displayFolder,

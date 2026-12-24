@@ -1,0 +1,79 @@
+name: Release Cross-Platform Installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+          - platform: ubuntu-22.04
+            args: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Add macOS universal Rust targets
+        if: matrix.platform == 'macos-latest'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build CLI & run tests
+        run: |
+          npm run build:cli
+          npm test
+
+      - name: Build Tauri v2 installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: .
+          args: ${{ matrix.args }}
+          tagName: v__VERSION__
+          releaseName: "BI Blocks v__VERSION__"
+          releaseBody: |
+            ## BI Blocks v__VERSION__ — Open-Source Power BI Studio
+
+            Cross-platform offline-first desktop installers for Windows (`.msi` / `.exe`), macOS Universal (`.dmg`), and Linux (`.AppImage` / `.deb`).
+
+            ### macOS First Launch (Unsigned Build)
+            If macOS Gatekeeper warns that the app is damaged or from an unidentified developer, move **BI Blocks.app** to `/Applications` and run:
+            ```bash
+            xattr -cr /Applications/"BI Blocks".app
+            ```
+
+            > **Verification note:** Static gate validation checks PBIP/TMDL/PBIR structure and safety only; always verify generated projects by opening them in Power BI Desktop.
+          releaseDraft: true
+          prerelease: false

@@ -3,7 +3,7 @@
 - **日期**：2026-12-21
 - **产品名称**：报表积木 · BI Blocks（App ID：`com.biblocks.studio`，安装程序名：`BI Blocks`）
 - **定位**：面向 Windows 端财务、运营、数据分析师及学生群体的 9.9 元独立离线桌面工具
-- **独立仓库**：`/Users/songchengde/Documents/pbi-studio`（完全独立 Git 仓库，与公司内部仓库 100% 物理与代码隔离）
+- **独立仓库**：`bi-blocks`（完全独立 Git 仓库，与公司内部仓库 100% 物理与代码隔离）
 - **授权模式**：免激活、免登录、开箱即用
 
 ---

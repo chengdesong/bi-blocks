@@ -4,7 +4,7 @@
 - **Product**: **BI Blocks** (`bi-blocks`, App ID: `com.biblocks.studio`)
 - **License & Attribution**: MIT License — `Copyright (c) 2026 Ryan Song (宋承德)`
 - **Monetization**: None (100% free, open source, zero telemetry, zero login, zero paywall)
-- **Repository**: `/Users/songchengde/Documents/pbi-studio` (standalone Git repo, isolated from internal repos)
+- **Repository**: `bi-blocks` (standalone Git repo, isolated from internal repos)
 
 ---
 

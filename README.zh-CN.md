@@ -17,6 +17,8 @@
 ### [立即在线体验 Web Playground →](https://chengdesong.github.io/bi-blocks/?lang=zh)
 **零安装、100% 浏览器本地计算、免登录、无后端、数据绝不上传服务器。**
 
+![BI Blocks v2.1 — 三栏 Power BI IDE 演示](./docs/assets/bi-blocks-demo.gif)
+
 ---
 
 ## 架构总览

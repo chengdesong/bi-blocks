@@ -17,6 +17,8 @@ Drop messy Excel/CSV spreadsheets in → auto-detect and fix 7 real-world dirty-
 ### [Try the Live Web Playground →](https://chengdesong.github.io/bi-blocks/)
 **Zero install. 100% client-side. No sign-in, no backend, no data ever leaves your browser.**
 
+![BI Blocks v2.1 — 3-Pane Power BI IDE Demo](./docs/assets/bi-blocks-demo.gif)
+
 ---
 
 ## Architecture

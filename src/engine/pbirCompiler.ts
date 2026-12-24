@@ -203,7 +203,7 @@ function buildVisualJson(
 
   if (vtype === 'card' || vtype === 'cardVisual') {
     if (!cfg.measure) return { visual: null, usedHtml: false };
-    const proj = measureProj(cfg.measure);
+    const proj = measureProj(cfg.measure, cfg.table ?? '_Measures');
     const title = cfg.title ?? cfg.measure;
     if (vtype === 'cardVisual') {
       return {
@@ -328,7 +328,7 @@ function buildVisualJson(
     return {
       visual: baseContainer(visName, HTML_CONTENT_SECURE_GUID, pos, z, {
         queryState: {
-          content: { projections: [measureProj(cfg.measure)] },
+          content: { projections: [measureProj(cfg.measure, cfg.table ?? '_Measures')] },
         },
         objects: {
           contentFormatting: [{ properties: { legacyRendering: lit('false') } }],

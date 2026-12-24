@@ -1,17 +1,22 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
+  FileCode2,
   FileSearch,
   FolderOpen,
+  GitCompareArrows,
   Info,
   Loader2,
   ShieldAlert,
   Sparkles,
   UploadCloud,
 } from 'lucide-react';
+import { exportDissectReportHtml } from '../../engine/dissectHtmlExporter';
 import {
   dissectPbipFiles,
   dissectPbixOrPbitArchive,
@@ -24,13 +29,33 @@ import { requestAiExplainDax } from '../../services/aiClient';
 import { pickLocalDirectoryFiles, pickLocalFiles, triggerBrowserDownload } from '../../services/platform';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { DissectedMeasure, HarvestResult } from '../../types/dissector';
+import type { PreservedSemanticFile } from '../../types/workspace';
+import { DissectDiffView } from '../ide/DissectDiffView';
+import { LegacyRebuildPanel } from '../ide/LegacyRebuildPanel';
 
-type SubTab = 'overview' | 'model' | 'dax' | 'harvest';
+type SubTab = 'overview' | 'model' | 'dax' | 'rebuild' | 'harvest' | 'diff';
+
+function extractPreservedSemanticFiles(
+  files: Map<string, string | Uint8Array>,
+): PreservedSemanticFile[] {
+  const preserved: PreservedSemanticFile[] = [];
+  for (const [path, content] of files.entries()) {
+    if (typeof content !== 'string') continue;
+    const normalized = path.replace(/\\/g, '/');
+    if (/\.SemanticModel\//i.test(normalized)) {
+      preserved.push({ path: normalized, content });
+    }
+  }
+  return preserved;
+}
 
 export function DissectWorkspace() {
   const {
     dissectReport,
-    setDissectReport,
+    dissections,
+    activeDissectionId,
+    compareDissectionIds,
+    archiveDissection,
     addUserTemplate,
     startNewWithTemplate,
     aiConfig,
@@ -42,7 +67,7 @@ export function DissectWorkspace() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
 
-  const [subTab, setSubTab] = useState<SubTab>('overview');
+  const [subTab, setSubTab] = useState<SubTab>(compareDissectionIds ? 'diff' : 'overview');
   const [rawArchive, setRawArchive] = useState<{ name: string; bytes: Uint8Array } | null>(null);
   const [rawPbip, setRawPbip] = useState<{ name: string; files: Map<string, string | Uint8Array> } | null>(null);
   const [daxQuery, setDaxQuery] = useState('');
@@ -53,6 +78,13 @@ export function DissectWorkspace() {
   const [tplName, setTplName] = useState('');
   const [harvestResult, setHarvestResult] = useState<HarvestResult | null>(null);
   const [harvesting, setHarvesting] = useState(false);
+  const [showAttribution, setShowAttribution] = useState(true);
+
+  useEffect(() => {
+    if (compareDissectionIds && compareDissectionIds.length === 2) {
+      setSubTab('diff');
+    }
+  }, [compareDissectionIds]);
 
   const handleArchiveBytes = async (name: string, bytes: Uint8Array) => {
     try {
@@ -61,7 +93,7 @@ export function DissectWorkspace() {
       setRawPbip(null);
       setHarvestResult(null);
       setTplName(name.replace(/\.[^.]+$/, ''));
-      setDissectReport(report);
+      await archiveDissection(report);
       setSubTab('overview');
       showToast(
         tr('dissect.toastDone', {
@@ -108,12 +140,14 @@ export function DissectWorkspace() {
     const native = await pickLocalDirectoryFiles();
     if (native) {
       const report = dissectPbipFiles(native.dirName, native.files);
+      const preserved = extractPreservedSemanticFiles(native.files);
       setRawPbip({ name: native.dirName, files: native.files });
       setRawArchive(null);
       setHarvestResult(null);
       setTplName(native.dirName);
-      setDissectReport(report);
+      await archiveDissection(report, preserved);
       setSubTab('overview');
+      showToast(tr('dissect.toastPbipDone', { name: native.dirName }));
       return;
     }
     dirInputRef.current?.click();
@@ -127,18 +161,27 @@ export function DissectWorkspace() {
     for (const f of Array.from(fileList)) {
       const rel = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).replace(/^[^/]+\//, '');
       const low = rel.toLowerCase();
-      if (low.endsWith('.tmdl') || low.endsWith('.json') || low.endsWith('.pbip') || low.endsWith('.pbir') || low.endsWith('.pbism') || low.endsWith('.platform') || low.endsWith('.svg')) {
+      if (
+        low.endsWith('.tmdl') ||
+        low.endsWith('.json') ||
+        low.endsWith('.pbip') ||
+        low.endsWith('.pbir') ||
+        low.endsWith('.pbism') ||
+        low.endsWith('.platform') ||
+        low.endsWith('.svg')
+      ) {
         filesMap.set(rel, await f.text());
       } else {
         filesMap.set(rel, new Uint8Array(await f.arrayBuffer()));
       }
     }
     const report = dissectPbipFiles(rootName, filesMap);
+    const preserved = extractPreservedSemanticFiles(filesMap);
     setRawPbip({ name: rootName, files: filesMap });
     setRawArchive(null);
     setHarvestResult(null);
     setTplName(rootName);
-    setDissectReport(report);
+    await archiveDissection(report, preserved);
     setSubTab('overview');
     showToast(tr('dissect.toastPbipDone', { name: rootName }));
   };
@@ -185,6 +228,29 @@ export function DissectWorkspace() {
     }
   };
 
+  const handleExportHtml = () => {
+    if (!dissectReport) return;
+    const html = exportDissectReportHtml(dissectReport, {
+      locale,
+      showAttribution,
+    });
+    const baseName = dissectReport.sourceName.replace(/\.(pbip|pbit|pbix)$/i, '') || 'report';
+    triggerBrowserDownload(`${baseName}_report_card.html`, html, 'text/html;charset=utf-8');
+    showToast(tr('dissect.toastHtmlExported'));
+  };
+
+  const handlePreviewHtml = () => {
+    if (!dissectReport) return;
+    const html = exportDissectReportHtml(dissectReport, {
+      locale,
+      showAttribution,
+    });
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  };
+
   const filteredMeasures = (dissectReport?.measures ?? []).filter((m) => {
     const q = daxQuery.trim().toLowerCase();
     const matchText = !q || m.name.toLowerCase().includes(q) || m.expression.toLowerCase().includes(q);
@@ -195,15 +261,24 @@ export function DissectWorkspace() {
   const folders = [...new Set((dissectReport?.measures ?? []).map((m) => m.displayFolder ?? '').filter(Boolean))];
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="flex h-full flex-col overflow-hidden bg-[#F6F8FB]">
       {/* Top Import Strip */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
-        <div className="flex items-center gap-2">
-          <FileSearch className="h-4.5 w-4.5 text-blue-700" />
-          <span className="text-sm font-bold text-slate-900">{tr('dissect.title')}</span>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <FileSearch className="h-4.5 w-4.5 shrink-0 text-blue-700" />
+          <span className="truncate text-sm font-bold text-slate-900">{tr('dissect.title')}</span>
           {dissectReport && (
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-              {tr('dissect.current', { name: dissectReport.sourceName, format: dissectReport.sourceFormat.toUpperCase() })}
+            <span className="hidden rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 lg:inline-flex">
+              {tr('dissect.current', {
+                name: dissectReport.sourceName,
+                format: dissectReport.sourceFormat.toUpperCase(),
+              })}
+            </span>
+          )}
+          {activeDissectionId && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <Archive className="h-3 w-3" />
+              {tr('dissect.archivedBadge')}
             </span>
           )}
         </div>
@@ -235,10 +310,24 @@ export function DissectWorkspace() {
             }}
             className="hidden"
           />
+          {dissections.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setSubTab('diff')}
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'diff'
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <GitCompareArrows className="h-3.5 w-3.5" />
+              {tr('dissect.tabDiff')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void handlePickArchiveFile()}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <UploadCloud className="h-3.5 w-3.5 text-blue-700" />
             {tr('dissect.importArchive')}
@@ -246,7 +335,7 @@ export function DissectWorkspace() {
           <button
             type="button"
             onClick={() => void handlePickPbipFolder()}
-            className="flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+            className="flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
           >
             <FolderOpen className="h-3.5 w-3.5" />
             {tr('dissect.importPbip')}
@@ -254,7 +343,12 @@ export function DissectWorkspace() {
         </div>
       </div>
 
-      {!dissectReport ? (
+      {/* Standalone Diff view when user opens diff without an active report */}
+      {!dissectReport && subTab === 'diff' ? (
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <DissectDiffView />
+        </div>
+      ) : !dissectReport ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div
             onDragOver={(e) => e.preventDefault()}
@@ -272,33 +366,68 @@ export function DissectWorkspace() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="flex shrink-0 gap-1 border-b border-slate-200 bg-slate-50 px-6 pt-2">
-            {(
-              [
-                ['overview', tr('dissect.tabOverview')],
-                ['model', tr('dissect.tabModel')],
-                ['dax', tr('dissect.tabDax', { count: dissectReport.stats.measureCount })],
-                ['harvest', tr('dissect.tabHarvest')],
-              ] as Array<[SubTab, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSubTab(id)}
-                className={`rounded-t-lg px-4 py-2 text-xs font-semibold transition ${
-                  subTab === id
-                    ? 'border border-b-0 border-slate-200 bg-white text-blue-700'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-5 pt-2">
+            <div className="flex gap-1">
+              {(
+                [
+                  ['overview', tr('dissect.tabOverview')],
+                  ['model', tr('dissect.tabModel')],
+                  ['dax', tr('dissect.tabDax', { count: dissectReport.stats.measureCount })],
+                  ['rebuild', tr('dissect.tabRebuild')],
+                  ['harvest', tr('dissect.tabHarvest')],
+                  ['diff', tr('dissect.tabDiff')],
+                ] as Array<[SubTab, string]>
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSubTab(id)}
+                  className={`rounded-t-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition ${
+                    subTab === id
+                      ? 'border border-b-0 border-slate-200 bg-white text-blue-700'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="flex-1 overflow-y-auto px-5 py-5">
             {subTab === 'overview' && (
               <div className="space-y-4">
+                {/* Shareable Single-File HTML Report Card Toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-3">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={showAttribution}
+                      onChange={(e) => setShowAttribution(e.target.checked)}
+                      className="rounded border-slate-300 text-blue-700"
+                    />
+                    {tr('dissect.attributionToggle')}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePreviewHtml}
+                      className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+                      {tr('dissect.previewHtml')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportHtml}
+                      className="flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5" />
+                      {tr('dissect.exportHtml')}
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                   {[
                     [tr('dissect.statPages'), dissectReport.stats.pageCount],
@@ -504,6 +633,8 @@ export function DissectWorkspace() {
               </div>
             )}
 
+            {subTab === 'rebuild' && <LegacyRebuildPanel report={dissectReport} />}
+
             {subTab === 'harvest' && (
               <div className="mx-auto max-w-2xl space-y-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -590,6 +721,8 @@ export function DissectWorkspace() {
                 )}
               </div>
             )}
+
+            {subTab === 'diff' && <DissectDiffView />}
           </div>
         </div>
       )}

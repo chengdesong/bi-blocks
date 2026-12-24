@@ -361,6 +361,7 @@ export interface ReportBlueprint {
     compatibilityLevel: 1601 | 1702;
     tables: ModelTableSpec[];
     relationships: RelationshipSpec[];
+    dateTableName?: string;
     hasUdfFunctions?: boolean;
   };
   measures: MeasureSpec[];

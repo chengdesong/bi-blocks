@@ -14,6 +14,8 @@ export function LiveCanvas() {
     selectedPageIndex,
     selectedSlotKey,
     setSelectedSlotKey,
+    setRightPaneOpen,
+    setRightDrawerMode,
     activeFilters,
     clearFilters,
   } = useStudioStore();
@@ -127,7 +129,11 @@ export function LiveCanvas() {
                   theme={theme}
                   filters={activeFilters}
                   selected={selectedSlotKey === slotKey}
-                  onSelect={() => setSelectedSlotKey(slotKey)}
+                  onSelect={() => {
+                    setSelectedSlotKey(slotKey);
+                    setRightPaneOpen(true);
+                    setRightDrawerMode('inspector');
+                  }}
                 />
               </div>
             );

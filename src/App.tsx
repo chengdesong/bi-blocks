@@ -1,13 +1,14 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, X } from 'lucide-react';
-import { CanvasWorkspace } from './components/canvas/CanvasWorkspace';
 import { DissectWorkspace } from './components/dissector/DissectWorkspace';
+import { ProjectCenterStage } from './components/ide/ProjectCenterStage';
 import { AiSettingsModal } from './components/layout/AiSettingsModal';
 import { PbiGuideModal } from './components/layout/PbiGuideModal';
+import { RightCopilotPane } from './components/layout/RightCopilotPane';
 import { StatusBar } from './components/layout/StatusBar';
 import { TopBar } from './components/layout/TopBar';
+import { WorkspaceSidebar } from './components/layout/WorkspaceSidebar';
 import { TemplateGallery } from './components/templates/TemplateGallery';
-import { WizardWorkspace } from './components/wizard/WizardWorkspace';
 import { t, useI18n } from './i18n';
 import { useStudioStore } from './store/useStudioStore';
 
@@ -49,7 +50,13 @@ class AppErrorBoundary extends Component<
 }
 
 export default function App() {
-  const { activeTab, toastMessage, initPersistentState } = useStudioStore();
+  const {
+    activeView,
+    leftSidebarOpen,
+    rightPaneOpen,
+    toastMessage,
+    initPersistentState,
+  } = useStudioStore();
   const { tr, locale } = useI18n();
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
 
@@ -96,12 +103,15 @@ export default function App() {
           </div>
         )}
 
-        <main className="min-h-0 flex-1 overflow-hidden">
-          {activeTab === 'wizard' && <WizardWorkspace />}
-          {activeTab === 'canvas' && <CanvasWorkspace />}
-          {activeTab === 'dissector' && <DissectWorkspace />}
-          {activeTab === 'templates' && <TemplateGallery />}
-        </main>
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {leftSidebarOpen && <WorkspaceSidebar />}
+          <main className="min-w-0 flex-1 overflow-hidden">
+            {activeView === 'project' && <ProjectCenterStage />}
+            {activeView === 'dissection' && <DissectWorkspace />}
+            {activeView === 'templates' && <TemplateGallery />}
+          </main>
+          {rightPaneOpen && <RightCopilotPane />}
+        </div>
 
         <StatusBar />
 

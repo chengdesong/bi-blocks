@@ -334,6 +334,167 @@ fn save_user_templates_file(app: tauri::AppHandle, content: String) -> Result<()
         .map_err(|e| format!("Failed to save template library: {}", e))
 }
 
+fn validate_workspace_id(id: &str) -> Result<&str, String> {
+    if id.is_empty() || id.len() > 64 {
+        return Err("Workspace ID must be between 1 and 64 characters".to_string());
+    }
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err("Workspace ID may only contain ASCII letters, digits, '_' or '-'".to_string());
+    }
+    Ok(id)
+}
+
+fn workspace_subdir(app: &tauri::AppHandle, kind: &str) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data directory: {}", e))?;
+    Ok(dir.join("workspace").join(kind))
+}
+
+fn read_workspace_index_list(index_path: &Path) -> Vec<serde_json::Value> {
+    if !index_path.exists() {
+        return Vec::new();
+    }
+    match fs::read_to_string(index_path) {
+        Ok(raw) => serde_json::from_str::<Vec<serde_json::Value>>(&raw).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+fn list_workspace_index(app: &tauri::AppHandle, kind: &str, index_file: &str) -> Result<String, String> {
+    let path = workspace_subdir(app, kind)?.join(index_file);
+    if !path.exists() {
+        return Ok("[]".to_string());
+    }
+    fs::read_to_string(path).map_err(|e| format!("Failed to read workspace index: {}", e))
+}
+
+fn load_workspace_item(app: &tauri::AppHandle, kind: &str, id: &str) -> Result<Option<String>, String> {
+    let valid_id = validate_workspace_id(id)?;
+    let path = workspace_subdir(app, kind)?.join(format!("{}.json", valid_id));
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content =
+        fs::read_to_string(path).map_err(|e| format!("Failed to read workspace item '{}': {}", valid_id, e))?;
+    Ok(Some(content))
+}
+
+fn save_workspace_item(
+    app: &tauri::AppHandle,
+    kind: &str,
+    index_file: &str,
+    id: &str,
+    summary_json: &str,
+    doc_json: &str,
+) -> Result<(), String> {
+    let valid_id = validate_workspace_id(id)?;
+    let summary_val: serde_json::Value =
+        serde_json::from_str(summary_json).map_err(|e| format!("Invalid summary JSON: {}", e))?;
+    let dir = workspace_subdir(app, kind)?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create workspace directory: {}", e))?;
+
+    let doc_path = dir.join(format!("{}.json", valid_id));
+    fs::write(&doc_path, doc_json.as_bytes())
+        .map_err(|e| format!("Failed to save workspace item '{}': {}", valid_id, e))?;
+
+    let index_path = dir.join(index_file);
+    let mut entries = read_workspace_index_list(&index_path);
+    entries.retain(|item| item.get("id").and_then(|v| v.as_str()) != Some(valid_id));
+    entries.insert(0, summary_val);
+
+    let serialized_index = serde_json::to_string_pretty(&entries)
+        .map_err(|e| format!("Failed to serialize workspace index: {}", e))?;
+    fs::write(&index_path, serialized_index.as_bytes())
+        .map_err(|e| format!("Failed to update workspace index: {}", e))
+}
+
+fn delete_workspace_item(
+    app: &tauri::AppHandle,
+    kind: &str,
+    index_file: &str,
+    id: &str,
+) -> Result<(), String> {
+    let valid_id = validate_workspace_id(id)?;
+    let dir = workspace_subdir(app, kind)?;
+    let doc_path = dir.join(format!("{}.json", valid_id));
+    if doc_path.exists() {
+        fs::remove_file(&doc_path)
+            .map_err(|e| format!("Failed to delete workspace item '{}': {}", valid_id, e))?;
+    }
+    let index_path = dir.join(index_file);
+    if index_path.exists() {
+        let mut entries = read_workspace_index_list(&index_path);
+        entries.retain(|item| item.get("id").and_then(|v| v.as_str()) != Some(valid_id));
+        let serialized_index = serde_json::to_string_pretty(&entries)
+            .map_err(|e| format!("Failed to serialize workspace index: {}", e))?;
+        fs::write(&index_path, serialized_index.as_bytes())
+            .map_err(|e| format!("Failed to update workspace index: {}", e))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn list_workspace_projects(app: tauri::AppHandle) -> Result<String, String> {
+    list_workspace_index(&app, "projects", "projects_index.json")
+}
+
+#[tauri::command]
+fn load_workspace_project(app: tauri::AppHandle, id: String) -> Result<Option<String>, String> {
+    load_workspace_item(&app, "projects", &id)
+}
+
+#[tauri::command]
+fn save_workspace_project(
+    app: tauri::AppHandle,
+    id: String,
+    summary_json: String,
+    doc_json: String,
+) -> Result<(), String> {
+    save_workspace_item(&app, "projects", "projects_index.json", &id, &summary_json, &doc_json)
+}
+
+#[tauri::command]
+fn delete_workspace_project(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    delete_workspace_item(&app, "projects", "projects_index.json", &id)
+}
+
+#[tauri::command]
+fn list_dissection_records(app: tauri::AppHandle) -> Result<String, String> {
+    list_workspace_index(&app, "dissections", "dissections_index.json")
+}
+
+#[tauri::command]
+fn load_dissection_record(app: tauri::AppHandle, id: String) -> Result<Option<String>, String> {
+    load_workspace_item(&app, "dissections", &id)
+}
+
+#[tauri::command]
+fn save_dissection_record(
+    app: tauri::AppHandle,
+    id: String,
+    summary_json: String,
+    record_json: String,
+) -> Result<(), String> {
+    save_workspace_item(
+        &app,
+        "dissections",
+        "dissections_index.json",
+        &id,
+        &summary_json,
+        &record_json,
+    )
+}
+
+#[tauri::command]
+fn delete_dissection_record(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    delete_workspace_item(&app, "dissections", "dissections_index.json", &id)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -348,6 +509,14 @@ pub fn run() {
             pick_files_with_bytes,
             load_user_templates_file,
             save_user_templates_file,
+            list_workspace_projects,
+            load_workspace_project,
+            save_workspace_project,
+            delete_workspace_project,
+            list_dissection_records,
+            load_dissection_record,
+            save_dissection_record,
+            delete_dissection_record,
         ])
         .run(tauri::generate_context!())
         .expect("error while running BI Blocks");

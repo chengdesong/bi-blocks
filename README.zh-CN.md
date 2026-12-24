@@ -4,7 +4,7 @@
 [![CI](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml/badge.svg)](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml)
 [![Web Playground](https://img.shields.io/badge/在线体验-Web%20Playground-0F766E)](https://chengdesong.github.io/bi-blocks/?lang=zh)
 [![Platforms](https://img.shields.io/badge/平台-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web%20%7C%20CLI-4338CA)](#快速上手)
-[![Version](https://img.shields.io/badge/Version-2.0.0-059669)](#路线图)
+[![Version](https://img.shields.io/badge/Version-2.1.0-059669)](#路线图)
 
 [English](./README.md) | **简体中文**
 
@@ -112,8 +112,10 @@ node dist-cli/bi-blocks.mjs dissect ./SalesBI --format md --out ./report-docs.md
 
 ## 路线图
 
+- **v2.1（已发布）**：Antigravity 风格三栏 IDE 工作台、多项目工作区持久化（Tauri Rust + 浏览器 IndexedDB）、拆解档案库与跨版本 Diff、老报表一键翻新（`.pbip` 原样保模与 `.pbit` TMDL 合成）、零 CDN 单文件 HTML 诊断与 DAX 报告卡（可开关引流角标），以及零 Key 离线确定性 Copilot 快捷规划。
 - **v2.0（已发布）**：英文优先全量 i18n、国际化脏数据引擎、双 TMDL Culture（`en-US` / `zh-CN`）、GitHub Pages 在线体验版、Win/Mac/Linux 桌面发布矩阵、独立 `bi-blocks` CLI、G1 静态检查器与 MIT 开源社区文档。
-- **v2.1（规划中）**：
+- **v2.2+（规划中）**：
+  - 原生 Rust 只读数据库直连驱动（`SQL Server`、`PostgreSQL`、`MySQL`、`SQLite`）与 `Folder.Files` 多文件合并。
   - `@bi-blocks/mcp`（Stdio MCP Server），为 Claude Code / Cursor / Codex / Antigravity 提供原生 Power BI 工具。
   - 评估可选轻量插件/Sidecar 支持压缩二进制 `.pbix` 的 `DataModel` 提取。
 

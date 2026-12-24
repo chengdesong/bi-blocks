@@ -31,7 +31,7 @@ import type {
 } from '../src/types/blueprint';
 import type { DissectReport } from '../src/types/dissector';
 
-const CLI_VERSION = '2.0.0';
+const CLI_VERSION = '2.1.0';
 const BINARY_EXTENSIONS = new Set([
   '.png',
   '.jpg',

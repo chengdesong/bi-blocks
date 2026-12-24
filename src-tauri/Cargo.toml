@@ -1,6 +1,6 @@
 [package]
 name = "bi-blocks"
-version = "1.0.1"
+version = "2.1.0"
 description = "报表积木 · BI Blocks — 独立离线 Power BI 看板开发与拆解桌面工具"
 authors = ["BI Blocks Studio"]
 edition = "2021"

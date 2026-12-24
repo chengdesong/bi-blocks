@@ -4,7 +4,7 @@
 [![CI](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml/badge.svg)](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml)
 [![Web Playground](https://img.shields.io/badge/Web%20Playground-Live%20Demo-0F766E)](https://chengdesong.github.io/bi-blocks/)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web%20%7C%20CLI-4338CA)](#quickstart)
-[![Version](https://img.shields.io/badge/Version-2.0.0-059669)](#roadmap)
+[![Version](https://img.shields.io/badge/Version-2.1.0-059669)](#roadmap)
 
 **English** | [简体中文](./README.zh-CN.md)
 
@@ -130,8 +130,10 @@ Every compiled PBIP bundle — and any external project passed to `bi-blocks val
 
 ## Roadmap
 
+- **v2.1 (Shipped)**: Antigravity-style 3-pane IDE workbench, multi-project workspace persistence (Tauri Rust + browser IndexedDB), dissection archive & side-by-side diff, 1-click legacy report rebuild (`.pbip` model preservation & `.pbit` TMDL synthesis), zero-CDN shareable HTML diagnostic & DAX report card (toggleable attribution), and offline deterministic Copilot quick-plans.
 - **v2.0 (Shipped)**: English-first i18n, global dirty-data engine, dual TMDL cultures (`en-US` / `zh-CN`), GitHub Pages Web Playground, cross-platform Tauri v2 release matrix, standalone `bi-blocks` CLI, G1 static linter, MIT open-source community files.
-- **v2.1 (Planned)**:
+- **v2.2+ (Planned)**:
+  - Native Rust read-only database connectors (`SQL Server`, `PostgreSQL`, `MySQL`, `SQLite`) and `Folder.Files` batch merge.
   - `@bi-blocks/mcp` stdio MCP server for Claude Code, Cursor, Codex, and Antigravity (`profile_spreadsheets`, `build_pbip`, `validate_pbip`, `dissect_pbi`, `list_dax_recipes`).
   - Optional lightweight binary `.pbix` `DataModel` dissection plugin/sidecar.
 

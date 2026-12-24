@@ -1,13 +1,45 @@
 {
-  "name": "bi-blocks-studio",
-  "private": true,
-  "version": "1.0.1",
+  "name": "bi-blocks",
+  "private": false,
+  "version": "2.0.0",
+  "license": "MIT",
+  "description": "Open-source offline-first AI-native Power BI (PBIP/TMDL/PBIR) studio, compiler, and linter",
   "type": "module",
+  "bin": {
+    "bi-blocks": "./dist-cli/bi-blocks.mjs"
+  },
+  "files": [
+    "dist-cli",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ryangucheng2022-sudo/bi-blocks.git"
+  },
+  "homepage": "https://ryangucheng2022-sudo.github.io/bi-blocks/",
+  "bugs": {
+    "url": "https://github.com/ryangucheng2022-sudo/bi-blocks/issues"
+  },
+  "keywords": [
+    "power-bi",
+    "pbip",
+    "tmdl",
+    "pbir",
+    "dax",
+    "bi",
+    "excel",
+    "linter",
+    "cli",
+    "ai"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:cli": "node scripts/build-cli.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:all": "npm run build:cli && vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",

@@ -1,5 +1,6 @@
 import type {
   CleanedTableData,
+  ModelCulture,
   ModelTableSpec,
   ProfiledTable,
   ReportBlueprint,
@@ -47,12 +48,21 @@ function renderDataTableTmdl(
   table: ModelTableSpec,
   dataMode: ReportBlueprint['dataMode'],
   cleaned: CleanedTableData | undefined,
+  culture: ModelCulture,
 ): string {
   const lines: string[] = [];
   if (table.role === 'date') {
-    lines.push('/// 标准共享日期维度表（标记为日期表 dataCategory: Time）');
+    lines.push(
+      culture === 'zh-CN'
+        ? '/// 标准共享日期维度表（标记为日期表 dataCategory: Time）'
+        : '/// Standard shared date dimension (marked as date table, dataCategory: Time)',
+    );
   } else if (table.role === 'view_switch') {
-    lines.push('/// 断开连接的视角切换参数表');
+    lines.push(
+      culture === 'zh-CN'
+        ? '/// 断开连接的视角切换参数表'
+        : '/// Disconnected view-switcher parameter table',
+    );
   }
   lines.push(`table ${tmdlQuote(table.name)}`);
   if (table.role === 'date') {
@@ -75,14 +85,21 @@ function renderDataTableTmdl(
   let mCode: string;
   if (table.role === 'date') {
     const r = table.dateRange ?? { startYear: 2024, endYear: 2026 };
-    mCode = buildDimDateM(r.startYear, r.endYear);
+    mCode = buildDimDateM(r.startYear, r.endYear, culture);
   } else if (table.role === 'view_switch') {
     mCode = buildViewSwitchM(
-      table.viewSwitchItems ?? [
-        { viewId: 1, viewName: '综合概览', sortOrder: 1 },
-        { viewId: 2, viewName: '结构排行', sortOrder: 2 },
-        { viewId: 3, viewName: '偏差对比', sortOrder: 3 },
-      ],
+      table.viewSwitchItems ??
+        (culture === 'zh-CN'
+          ? [
+              { viewId: 1, viewName: '综合概览', sortOrder: 1 },
+              { viewId: 2, viewName: '结构排行', sortOrder: 2 },
+              { viewId: 3, viewName: '偏差对比', sortOrder: 3 },
+            ]
+          : [
+              { viewId: 1, viewName: 'Overview', sortOrder: 1 },
+              { viewId: 2, viewName: 'Breakdown', sortOrder: 2 },
+              { viewId: 3, viewName: 'Variance', sortOrder: 3 },
+            ]),
     );
   } else if (table.conformedSources && table.conformedSources.length > 0) {
     const keyCol = table.columns[0]?.name ?? 'Key';
@@ -154,6 +171,7 @@ export function compileSemanticModelFiles(
 ): Map<string, string> {
   const files = new Map<string, string>();
   const proj = blueprint.projectName;
+  const culture: ModelCulture = blueprint.culture ?? 'en-US';
   const root = `${proj}.SemanticModel`;
   const def = `${root}/definition`;
 
@@ -193,26 +211,30 @@ export function compileSemanticModelFiles(
   files.set(`${def}/database.tmdl`, `database ${tmdlQuote(proj)}\n\tcompatibilityLevel: ${compat}\n`);
 
   files.set(
-    `${def}/cultures/zh-CN.tmdl`,
-    'cultureInfo zh-CN\n\n\tlinguisticMetadata =\n\t\t\t{\n\t\t\t  "Version": "1.0.0",\n\t\t\t  "Language": "zh-CN"\n\t\t\t}\n\t\tcontentType: json\n',
+    `${def}/cultures/${culture}.tmdl`,
+    `cultureInfo ${culture}\n\n\tlinguisticMetadata =\n\t\t\t{\n\t\t\t  "Version": "1.0.0",\n\t\t\t  "Language": "${culture}"\n\t\t\t}\n\t\tcontentType: json\n`,
   );
 
   // Local folder parameter expression
   if (blueprint.dataMode === 'local_folder') {
+    const exprDoc =
+      culture === 'zh-CN'
+        ? '/// 首次在 Power BI Desktop 打开后，在“转换数据 -> 管理参数”中改为您的 Excel/CSV 文件夹路径'
+        : '/// After opening in Power BI Desktop, update DataFolder under "Transform Data -> Manage Parameters" to your local Excel/CSV folder path';
     files.set(
       `${def}/expressions.tmdl`,
-      `/// 首次在 Power BI Desktop 打开后，在“转换数据 -> 管理参数”中改为您的 Excel/CSV 文件夹路径\nexpression DataFolder = "${DATA_FOLDER_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n`,
+      `${exprDoc}\nexpression DataFolder = "${DATA_FOLDER_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n`,
     );
   }
 
   const refOrder: string[] = [];
   for (const tbl of blueprint.model.tables) {
     const cleaned = tbl.sourceTableId ? cleanedTables[tbl.sourceTableId] : undefined;
-    files.set(`${def}/tables/${tbl.name}.tmdl`, renderDataTableTmdl(tbl, blueprint.dataMode, cleaned));
+    files.set(`${def}/tables/${tbl.name}.tmdl`, renderDataTableTmdl(tbl, blueprint.dataMode, cleaned, culture));
     refOrder.push(tbl.name);
   }
 
-  files.set(`${def}/tables/_Measures.tmdl`, renderMeasuresTableTmdl(blueprint.measures, theme));
+  files.set(`${def}/tables/_Measures.tmdl`, renderMeasuresTableTmdl(blueprint.measures, theme, culture));
   refOrder.push('_Measures');
 
   if (blueprint.model.relationships.length > 0) {
@@ -230,9 +252,9 @@ export function compileSemanticModelFiles(
   // Column-0 ref table & ref cultureInfo (ZERO leading indent)
   const modelLines: string[] = [
     'model Model',
-    '\tculture: zh-CN',
+    `\tculture: ${culture}`,
     '\tdefaultPowerBIDataSourceVersion: powerBI_V3',
-    '\tsourceQueryCulture: zh-CN',
+    `\tsourceQueryCulture: ${culture}`,
     '\tdiscourageImplicitMeasures',
     '',
   ];
@@ -240,7 +262,7 @@ export function compileSemanticModelFiles(
     modelLines.push(`ref table ${tmdlQuote(tname)}`);
   }
   modelLines.push('');
-  modelLines.push('ref cultureInfo zh-CN');
+  modelLines.push(`ref cultureInfo ${culture}`);
   modelLines.push('');
   files.set(`${def}/model.tmdl`, modelLines.join('\n'));
 

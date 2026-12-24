@@ -25,7 +25,7 @@ export async function compileProjectBundle(
   for (const [k, v] of modelFiles.entries()) merged.set(k, v);
   for (const [k, v] of reportFiles.entries()) merged.set(k, v);
 
-  const gateReport = runStaticGates(merged);
+  const gateReport = runStaticGates(merged, { locale: blueprint.culture === 'zh-CN' ? 'zh' : 'en' });
 
   const zip = new JSZip();
   for (const [relPath, content] of merged.entries()) {

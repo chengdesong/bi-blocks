@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
-import { createDemoRawSheets, createDemoWorkbookBuffer, DEMO_FILE_NAME } from '../src/engine/demoData';
+import { createDemoRawSheets, createDemoWorkbookBuffer, DEMO_FILE_NAME, DEMO_FILE_NAME_EN } from '../src/engine/demoData';
 import {
   decodeCsvBytes,
   profileRawSheets,
@@ -70,6 +70,51 @@ describe('profiler & mCleaner (7-class dirty data + M consistency)', () => {
     expect(res2.encoding).toBe('gb18030');
     expect(res2.text).toContain('日期');
     expect(res2.text).toContain('华东');
+  });
+
+  it('diagnoses English demo workbook with accounting negatives, global periods, and Grand Total rows', () => {
+    const bytes = createDemoWorkbookBuffer('en');
+    const { plan, rawTables } = profileUploadedFiles([{ name: DEMO_FILE_NAME_EN, bytes }]);
+
+    expect(plan.tables.length).toBe(3);
+    const allIssueTypes = new Set(plan.tables.flatMap((t) => t.issues.map((i) => i.type)));
+    expect(allIssueTypes.has('header_offset')).toBe(true);
+    expect(allIssueTypes.has('merged_cells')).toBe(true);
+    expect(allIssueTypes.has('wide_period_columns')).toBe(true);
+    expect(allIssueTypes.has('subtotal_rows')).toBe(true);
+    expect(allIssueTypes.has('dirty_numeric_columns')).toBe(true);
+    expect(allIssueTypes.has('date_columns')).toBe(true);
+    expect(allIssueTypes.has('duplicate_keys')).toBe(true);
+
+    const salesPlan = plan.tables.find((t) => t.sheetName === 'Sales_Detail')!;
+    const salesCleaned = applyCleaningStepsToRows(rawTables[salesPlan.id], salesPlan.cleaningSteps, 'fact');
+    expect(salesCleaned.removedSubtotalCount).toBe(2);
+    const negRow = salesCleaned.rows.find((r) => r['Date'] === '2025-03-24');
+    expect(negRow?.['Revenue']).toBe(-48500);
+
+    const budgetPlan = plan.tables.find((t) => t.sheetName === 'Monthly_Budget_Wide')!;
+    const budgetCleaned = applyCleaningStepsToRows(rawTables[budgetPlan.id], budgetPlan.cleaningSteps, 'fact');
+    expect(budgetCleaned.rows.length).toBe(4 * 6);
+    expect(budgetCleaned.columns.map((c) => c.name)).toContain('Period');
+    expect(budgetCleaned.columns.map((c) => c.name)).toContain('Value');
+
+    // Verify EUR / GBP / FY25 Q1 / M01 / Sub-total support
+    const globalWs = XLSX.utils.aoa_to_sheet([
+      ['Region', 'FY25 Q1', 'FY25 Q2', 'FY25 Q3', 'M01'],
+      ['EMEA', '€1,200.50', '(£300.25)', '$500', '100'],
+      ['Sub-total', '€1,200.50', '(£300.25)', '$500', '100'],
+    ]);
+    const globalWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(globalWb, globalWs, 'Global');
+    const gBytes = new Uint8Array(XLSX.write(globalWb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+    const gProf = profileUploadedFiles([{ name: 'global.xlsx', bytes: gBytes }]);
+    const gTbl = gProf.plan.tables[0];
+    expect(gTbl.issues.some((i) => i.type === 'wide_period_columns')).toBe(true);
+    expect(gTbl.issues.some((i) => i.type === 'subtotal_rows')).toBe(true);
+    const gCleaned = applyCleaningStepsToRows(gProf.rawTables[gTbl.id], gTbl.cleaningSteps, 'fact');
+    expect(gCleaned.removedSubtotalCount).toBe(1);
+    expect(gCleaned.rows.some((r) => r['Value'] === 1200.5)).toBe(true);
+    expect(gCleaned.rows.some((r) => r['Value'] === -300.25)).toBe(true);
   });
 
   it('cleans subtotal rows, merged cells, dirty numbers, wide periods, and NEVER deduplicates Fact rows', () => {

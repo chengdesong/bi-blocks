@@ -31,6 +31,7 @@ describe('previewEvaluator (real-data offline aggregation + slicer filtering)', 
     const bp = buildHeuristicBlueprint(plan, cleanedMap, {
       projectName: 'PreviewDemo',
       templateIds: ['executive_overview', 'china_multiview'],
+      culture: 'zh-CN',
     });
     return { bp, cleanedMap };
   }

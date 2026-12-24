@@ -1,4 +1,4 @@
-import type { ThemeDefinition } from '../types/blueprint';
+import type { AppLocale, ThemeDefinition } from '../types/blueprint';
 
 /**
  * 6 original, de-branded commercial Power BI themes designed for WCAG AA readability.
@@ -7,7 +7,9 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'ocean_slate',
     name: '商务深蓝',
+    nameEn: 'Ocean Slate',
     subtitle: '稳健大气 · 默认推荐',
+    subtitleEn: 'Executive classic · Default pick',
     primary: '#1E40AF',
     secondary: '#0F766E',
     accent: '#2563EB',
@@ -24,7 +26,9 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'emerald_ledger',
     name: '财报墨绿',
+    nameEn: 'Emerald Ledger',
     subtitle: '财务审计 · 清朗克制',
+    subtitleEn: 'Finance & audit · Crisp balance',
     primary: '#065F46',
     secondary: '#0E7490',
     accent: '#10B981',
@@ -41,7 +45,9 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'tech_indigo',
     name: '极简靛青',
+    nameEn: 'Tech Indigo',
     subtitle: '互联网与 SaaS 经营',
+    subtitleEn: 'SaaS & modern product metrics',
     primary: '#4338CA',
     secondary: '#7C3AED',
     accent: '#0EA5E9',
@@ -58,7 +64,9 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'warm_amber',
     name: '暖金经典',
+    nameEn: 'Warm Amber',
     subtitle: '消费零售 · 汇报质感',
+    subtitleEn: 'Retail & consumer boardrooms',
     primary: '#9A3412',
     secondary: '#B45309',
     accent: '#EA580C',
@@ -75,7 +83,9 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'crimson_ink',
     name: '雅致绯红',
+    nameEn: 'Crimson Ink',
     subtitle: '经营月报 · 醒目对比',
+    subtitleEn: 'Monthly reviews · Sharp contrast',
     primary: '#9F1239',
     secondary: '#334155',
     accent: '#E11D48',
@@ -92,7 +102,9 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
     id: 'morandi_mist',
     name: '莫兰迪蓝灰',
+    nameEn: 'Morandi Mist',
     subtitle: '柔和耐看 · 大屏展示',
+    subtitleEn: 'Soft muted tones · Wallboards',
     primary: '#3B5978',
     secondary: '#6B8A8E',
     accent: '#5B7C99',
@@ -110,6 +122,13 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
 
 export function getThemeById(id: string | undefined): ThemeDefinition {
   return BUILTIN_THEMES.find((t) => t.id === id) ?? BUILTIN_THEMES[0];
+}
+
+export function getLocalizedThemeMeta(theme: ThemeDefinition, locale: AppLocale): { name: string; subtitle: string } {
+  if (locale === 'en') {
+    return { name: theme.nameEn ?? theme.name, subtitle: theme.subtitleEn ?? theme.subtitle };
+  }
+  return { name: theme.name, subtitle: theme.subtitle };
 }
 
 export function buildPowerBiThemeFileName(theme: ThemeDefinition): string {

@@ -1,4 +1,4 @@
-import { HTML_CONTENT_SECURE_GUID, type TemplateManifest } from '../types/blueprint';
+import { HTML_CONTENT_SECURE_GUID, type AppLocale, type TemplateManifest } from '../types/blueprint';
 
 export const CANVAS_WIDTH = 1600;
 export const CANVAS_HEIGHT = 900;
@@ -12,11 +12,14 @@ export const BUILTIN_TEMPLATES: TemplateManifest[] = [
     id: 'cover',
     name: 'cover',
     displayName: '封面首页',
+    displayNameEn: 'Executive Cover',
     description: '报告标题横幅 + 4 张核心 KPI 概览卡 + 口径摘要说明 + 最多 4 个导航按钮',
+    descriptionEn: 'Title banner + 4 hero KPI cards + methodology note + up to 4 navigation buttons',
     source: 'builtin',
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     defaultHidden: false,
     tags: ['封面', '纯原生离线', '导航'],
+    tagsEn: ['Cover', 'Native Offline', 'Navigation'],
     slots: {
       title_banner: { slot: 'title_banner', visualType: 'textbox', x: 24, y: 24, width: 1552, height: 120, defaultTitle: '经营分析报告' },
       kpi_1: { slot: 'kpi_1', visualType: 'card', x: 24, y: 168, width: 376, height: 150, roleHint: 'kpi' },
@@ -34,11 +37,14 @@ export const BUILTIN_TEMPLATES: TemplateManifest[] = [
     id: 'executive_overview',
     name: 'executive_overview',
     displayName: '管理层经营总览',
+    displayNameEn: 'Executive Overview',
     description: '顶栏标题与 ≤3 个下拉切片器 + 4 防折叠 KPI 卡 + 趋势折线图 + 维度条形图 + 汇总明细表',
+    descriptionEn: 'Header + ≤3 dropdown slicers + 4 anti-collapse KPI cards + trend line + breakdown bar + summary table',
     source: 'builtin',
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     defaultHidden: false,
     tags: ['总览', '纯原生离线', '推荐首页'],
+    tagsEn: ['Overview', 'Native Offline', 'Recommended'],
     slots: {
       header: { slot: 'header', visualType: 'textbox', x: 24, y: 24, width: 640, height: 76, defaultTitle: '管理层经营总览' },
       slicer_1: { slot: 'slicer_1', visualType: 'slicer', style: 'dropdown', x: 680, y: 24, width: 288, height: 76, roleHint: 'slicer' },
@@ -57,11 +63,14 @@ export const BUILTIN_TEMPLATES: TemplateManifest[] = [
     id: 'variance_diagnosis',
     name: 'variance_diagnosis',
     displayName: '预算 / 目标偏差诊断',
+    displayNameEn: 'Budget & Variance Diagnosis',
     description: '顶栏切片器 + 4 偏差 KPI 卡 + 偏差柱状图 + 实际/目标双线趋势图 + 偏差透视矩阵',
+    descriptionEn: 'Slicers + 4 variance KPI cards + variance column chart + actual vs. budget trend + attribution matrix',
     source: 'builtin',
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     defaultHidden: false,
     tags: ['偏差', '预算', '纯原生离线'],
+    tagsEn: ['Variance', 'Budget', 'Native Offline'],
     slots: {
       header: { slot: 'header', visualType: 'textbox', x: 24, y: 24, width: 640, height: 76, defaultTitle: '预算与目标偏差诊断' },
       slicer_1: { slot: 'slicer_1', visualType: 'slicer', style: 'dropdown', x: 680, y: 24, width: 288, height: 76, roleHint: 'slicer' },
@@ -80,11 +89,14 @@ export const BUILTIN_TEMPLATES: TemplateManifest[] = [
     id: 'financial_matrix',
     name: 'financial_matrix',
     displayName: '财务报表矩阵',
+    displayNameEn: 'Financial Statement Matrix',
     description: '顶栏切片器 + 4 核心利润摘要卡 + 全宽多维透视矩阵（pivotTable）',
+    descriptionEn: 'Slicers + 4 margin summary KPI cards + full-width multidimensional pivotTable',
     source: 'builtin',
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     defaultHidden: false,
     tags: ['财报', '矩阵', '纯原生离线'],
+    tagsEn: ['Finance', 'Matrix', 'Native Offline'],
     slots: {
       header: { slot: 'header', visualType: 'textbox', x: 24, y: 24, width: 640, height: 76, defaultTitle: '财务核心指标矩阵' },
       slicer_1: { slot: 'slicer_1', visualType: 'slicer', style: 'dropdown', x: 680, y: 24, width: 288, height: 76, roleHint: 'slicer' },
@@ -101,13 +113,16 @@ export const BUILTIN_TEMPLATES: TemplateManifest[] = [
     id: 'china_multiview',
     name: 'china_multiview',
     displayName: '单页多视角中国式分析',
+    displayNameEn: 'Executive Multi-View (HTML Secure)',
     description: '顶栏切片器 + HTML 综合横幅 + 原生总表 + 横向磁贴视角切换器 + HTML 动态明细 + 自动附带隐藏导出页',
+    descriptionEn: 'Slicers + certified HTML KPI banner + native summary table + horizontal tile view switcher + HTML detail + hidden export page',
     source: 'builtin',
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     defaultHidden: false,
     requiresOnlineVisualFirstLoad: true,
     autoAppendHiddenExport: true,
     tags: ['中国式报表', 'HTML增强', '首次需联网'],
+    tagsEn: ['Multi-View', 'HTML Secure', 'Online First Load'],
     slots: {
       header: { slot: 'header', visualType: 'textbox', x: 24, y: 24, width: 640, height: 76, defaultTitle: '单页多视角经营分析' },
       slicer_1: { slot: 'slicer_1', visualType: 'slicer', style: 'dropdown', x: 680, y: 24, width: 288, height: 76, roleHint: 'slicer' },
@@ -124,11 +139,14 @@ export const BUILTIN_TEMPLATES: TemplateManifest[] = [
     id: 'detail_drillthrough',
     name: 'detail_drillthrough',
     displayName: '明细穿透 / 全量导出隐藏页',
+    displayNameEn: 'Detail Drillthrough & Export',
     description: 'HiddenInViewMode 隐藏页 + 返回按钮 + 全宽原生 tableEx 明细表',
+    descriptionEn: 'HiddenInViewMode page + back button + full-width native tableEx export grid',
     source: 'builtin',
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     defaultHidden: true,
     tags: ['隐藏页', '导出', '纯原生离线'],
+    tagsEn: ['Hidden', 'Export', 'Native Offline'],
     slots: {
       back_button: { slot: 'back_button', visualType: 'actionButton', action: 'Back', x: 24, y: 24, width: 136, height: 56, defaultTitle: '返回' },
       header: { slot: 'header', visualType: 'textbox', x: 176, y: 24, width: 1400, height: 56, defaultTitle: '全量数据导出明细' },
@@ -141,6 +159,20 @@ export function listAllTemplates(userTemplates: TemplateManifest[] = []): Templa
   return [...BUILTIN_TEMPLATES, ...userTemplates];
 }
 
+export function getLocalizedTemplateMeta(
+  tpl: TemplateManifest,
+  locale: AppLocale,
+): { displayName: string; description: string; tags: string[] } {
+  if (locale === 'en') {
+    return {
+      displayName: tpl.displayNameEn ?? tpl.displayName,
+      description: tpl.descriptionEn ?? tpl.description,
+      tags: tpl.tagsEn ?? tpl.tags,
+    };
+  }
+  return { displayName: tpl.displayName, description: tpl.description, tags: tpl.tags };
+}
+
 export function resolveTemplate(
   templateId: string,
   userTemplates: TemplateManifest[] = [],
@@ -148,7 +180,7 @@ export function resolveTemplate(
   const all = listAllTemplates(userTemplates);
   const found = all.find((t) => t.id === templateId || t.name === templateId);
   if (!found) {
-    throw new Error(`未找到模板：${templateId}`);
+    throw new Error(`Template not found: ${templateId}`);
   }
   return found;
 }

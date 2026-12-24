@@ -7,6 +7,7 @@ import {
   type DataExportMode,
   type DirtyIssue,
   type MeasureSpec,
+  type ModelCulture,
   type ModelTableSpec,
   type PageSpec,
   type ProfiledColumn,
@@ -26,10 +27,15 @@ const PERIOD_HEADER_PATTERNS = [
   /^(?:0?[1-9]|1[0-2])月$/,
   /^Q[1-4]$/i,
   /^\d{4}Q[1-4]$/i,
+  /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[\s\-/]?\d{2,4}$/i,
+  /^\d{4}[\s\-/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/i,
+  /^(?:FY)?\d{2,4}\s*Q[1-4]$/i,
+  /^Q[1-4]\s*\d{4}$/i,
+  /^M(?:0?[1-9]|1[0-2])$/i,
 ];
 
 const DIRTY_TOKEN_SET = new Set(['', '-', '--', '—', 'N/A', 'NA', '#DIV/0!', '#N/A', '#VALUE!', '#REF!', 'NULL']);
-const SUBTOTAL_REGEX = /合计|小计|总计|汇总|^total$|^subtotal$/i;
+const SUBTOTAL_REGEX = /合计|小计|总计|汇总|grand\s+total|sub[-\s]?total|\btotal\b|\bsummary\b/i;
 
 export function sanitizeIdentifier(raw: string, fallback = 'Item'): string {
   const cleaned = String(raw ?? '')
@@ -122,20 +128,28 @@ function parseDirtyNumber(val: unknown): { num: number | null; wasDirty: boolean
   if (DIRTY_TOKEN_SET.has(upper)) {
     return { num: null, wasDirty: true, wasPercent: false };
   }
-  const hasCur = /[,¥￥$]/.test(raw);
-  const hasPct = raw.endsWith('%');
-  const cleaned = raw.replace(/[,¥￥$\s]/g, '').replace(/%$/, '');
+  const isParenNeg = /^\([^()]+\)$/.test(raw);
+  const unwrapped = isParenNeg ? raw.slice(1, -1).trim() : raw;
+  const hasCur = /[,¥￥$€£]/.test(unwrapped);
+  const hasPct = unwrapped.endsWith('%');
+  const cleaned = unwrapped.replace(/[,¥￥$€£\s]/g, '').replace(/%$/, '');
   if (!/^-?\d+(?:\.\d+)?$/.test(cleaned)) {
     return { num: null, wasDirty: false, wasPercent: false };
   }
-  const num = Number(cleaned);
-  if (!Number.isFinite(num)) return { num: null, wasDirty: false, wasPercent: false };
+  const parsed = Number(cleaned);
+  if (!Number.isFinite(parsed)) return { num: null, wasDirty: false, wasPercent: false };
+  const signed = isParenNeg ? -Math.abs(parsed) : parsed;
   return {
-    num: hasPct ? num / 100 : num,
-    wasDirty: hasCur || hasPct || typeof val === 'string',
+    num: hasPct ? signed / 100 : signed,
+    wasDirty: isParenNeg || hasCur || hasPct || typeof val === 'string',
     wasPercent: hasPct,
   };
 }
+
+const MONTH_MAP: Record<string, string> = {
+  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+  jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+};
 
 function normalizeDateString(val: unknown): string | null {
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
@@ -159,6 +173,15 @@ function normalizeDateString(val: unknown): string | null {
   }
   const ym = raw.match(/^(\d{4})[-/年.](\d{1,2})月?$/);
   if (ym) return `${ym[1]}-${ym[2].padStart(2, '0')}-01`;
+  const monYear = raw.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[\s\-/]?(\d{2,4})$/i);
+  if (monYear) {
+    const yr = monYear[2].length === 2 ? `20${monYear[2]}` : monYear[2];
+    return `${yr}-${MONTH_MAP[monYear[1].toLowerCase()]}-01`;
+  }
+  const yearMon = raw.match(/^(\d{4})[\s\-/](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/i);
+  if (yearMon) {
+    return `${yearMon[1]}-${MONTH_MAP[yearMon[2].toLowerCase()]}-01`;
+  }
   if (/^\d{6}$/.test(raw)) {
     const y = Number(raw.slice(0, 4));
     const mo = Number(raw.slice(4, 6));
@@ -236,8 +259,8 @@ function profileSheet(
       id: `${tableId}_header_offset`,
       type: 'header_offset',
       severity: 'warning',
-      title: `顶部存在 ${headerIdx} 行标题/说明偏移`,
-      description: `真实表头位于第 ${headerIdx + 1} 行，自动跳过前 ${headerIdx} 行并提升表头。`,
+      title: `Top ${headerIdx} title/note row(s) offset`,
+      description: `Actual headers start at row ${headerIdx + 1}; skip the first ${headerIdx} row(s) and promote headers.`,
       affectedColumns: [],
       affectedCount: headerIdx,
       enabled: true,
@@ -259,12 +282,12 @@ function profileSheet(
       id: `${tableId}_merged_cells`,
       type: 'merged_cells',
       severity: 'warning',
-      title: `检测到 ${fillDownColumns.length} 列存在纵向合并单元格`,
-      description: `建议仅对分组维度列（${fillDownColumns.join('、')}）向下填充。`,
+      title: `${fillDownColumns.length} column(s) with vertical merged cells`,
+      description: `Apply Table.FillDown only to grouped dimension columns (${fillDownColumns.join(', ')}).`,
       affectedColumns: fillDownColumns,
       affectedCount: mergeCellRows,
       enabled: true,
-      caution: 'Power Query 刷新时按 Table.FillDown 向下填充，请确认这些列不存在业务真实的空白值。',
+      caution: 'Confirm these columns do not contain intentional blank business values before enabling fill-down.',
     });
   }
 
@@ -277,8 +300,8 @@ function profileSheet(
       id: `${tableId}_wide_period`,
       type: 'wide_period_columns',
       severity: 'warning',
-      title: `检测到 ${periodColumns.length} 列横排期间宽表`,
-      description: `将通过动态 Table.UnpivotOtherColumns 逆透视为「期间 + 数值」长表，未来每月右侧新增月份列可自动刷新纳入。`,
+      title: `${periodColumns.length} wide period column(s) detected`,
+      description: `Unpivot dynamically via Table.UnpivotOtherColumns into Period + Value rows so future month columns refresh automatically.`,
       affectedColumns: periodColumns,
       affectedCount: periodColumns.length,
       enabled: true,
@@ -306,8 +329,8 @@ function profileSheet(
       id: `${tableId}_subtotal_rows`,
       type: 'subtotal_rows',
       severity: 'critical',
-      title: `发现 ${subtotalCount} 行合计 / 小计汇总行`,
-      description: `导入模型前必须剔除汇总行，否则求和金额会翻倍失真。`,
+      title: `${subtotalCount} total / subtotal row(s) detected`,
+      description: `Filter out summary rows before loading into the model to prevent double-counting.`,
       affectedColumns: subtotalDimCols,
       affectedCount: subtotalCount,
       enabled: true,
@@ -389,8 +412,8 @@ function profileSheet(
       id: `${tableId}_dirty_numeric`,
       type: 'dirty_numeric_columns',
       severity: 'warning',
-      title: `${dirtyNumericCols.length} 列含伪文本脏数值（${dirtyNumericCells} 处）`,
-      description: `自动清洗货币符（¥/￥/$）、千分位逗号、百分号、全角空格及 "-" / "N/A" / "#DIV/0!"。`,
+      title: `${dirtyNumericCols.length} column(s) with text-formatted numbers (${dirtyNumericCells} cells)`,
+      description: `Auto-clean currency symbols ($/€/£/¥), accounting negatives (1,250), thousands separators, percents, and tokens like "-" / "N/A" / "#DIV/0!".`,
       affectedColumns: dirtyNumericCols,
       affectedCount: dirtyNumericCells,
       enabled: true,
@@ -403,8 +426,8 @@ function profileSheet(
       id: `${tableId}_date_columns`,
       type: 'date_columns',
       severity: 'info',
-      title: `识别到 ${dateCols.length} 个日期/期间列`,
-      description: `将统一标准化为 Date 类型并自动关联共享日期维度表 Dim_Date。`,
+      title: `${dateCols.length} date / period column(s) detected`,
+      description: `Standardize as Date type and auto-link to a shared Dim_Date table.`,
       affectedColumns: dateCols,
       affectedCount: dateCols.length,
       enabled: true,
@@ -436,20 +459,21 @@ function profileSheet(
       type: 'duplicate_keys',
       severity: isDim ? 'critical' : 'info',
       title: isDim
-        ? `维度主键「${primaryKeyCandidate}」存在 ${dupCount} 条重复`
-        : `事实表列「${primaryKeyCandidate}」存在 ${dupCount} 条重复值（已安全保护）`,
+        ? `Dimension key "${primaryKeyCandidate}" has ${dupCount} duplicate(s)`
+        : `Fact column "${primaryKeyCandidate}" has ${dupCount} repeated value(s) (protected)`,
       description: isDim
-        ? `作为维度表默认启用 Table.Distinct 去重（保留首行），确保 1:* 关系校验通过。`
-        : `事实表流水允许同维度出现多笔交易，绝不静默去重，避免财务金额少算。`,
+        ? `Default-enable Table.Distinct on dimension tables (keeping first row) so 1:* relationships validate.`
+        : `Fact tables legitimately repeat dimension keys; silent deduplication is blocked to prevent under-counting revenue/costs.`,
       affectedColumns: [primaryKeyCandidate],
       affectedCount: dupCount,
       enabled: isDim,
-      caution: isDim ? undefined : '如确认该表其实是主数据字典表，请在下一步将其角色改为「维度表」。',
+      caution: isDim ? undefined : 'If this sheet is actually a master/dimension table, switch its role to Dimension in the next step.',
     });
   }
 
   const tableName = roleHint === 'dim' ? `Dim_${safeBaseName}` : `Fact_${safeBaseName}`;
 
+  const hasCjkHeaders = /[\u4e00-\u9fff]/.test(headers.join(''));
   const cleaningSteps: CleaningSteps = {
     headerOffset: headerIdx,
     enableHeaderOffset: headerIdx > 0,
@@ -460,8 +484,8 @@ function profileSheet(
           enabled: true,
           idColumns,
           periodColumns,
-          attributeName: '期间',
-          valueName: '数值',
+          attributeName: hasCjkHeaders ? '期间' : 'Period',
+          valueName: hasCjkHeaders ? '数值' : 'Value',
         }
       : null,
     subtotalFilter:
@@ -823,9 +847,12 @@ export function buildHeuristicBlueprint(
     themeId?: string;
     dataMode?: DataExportMode;
     extractConformedDims?: boolean;
+    culture?: ModelCulture;
   },
 ): ReportBlueprint {
   const projectName = options.projectName.trim() || 'BI_Report';
+  const culture: ModelCulture = options.culture ?? 'en-US';
+  const isZh = culture === 'zh-CN';
   const themeId = options.themeId || 'ocean_slate';
   const dataMode: DataExportMode = options.dataMode || 'local_folder';
   const extractConformedDims = options.extractConformedDims ?? true;
@@ -994,11 +1021,17 @@ export function buildHeuristicBlueprint(
     modelTables.push({
       name: 'Dim_ViewSwitch',
       role: 'view_switch',
-      viewSwitchItems: [
-        { viewId: 1, viewName: '综合概览', sortOrder: 1 },
-        { viewId: 2, viewName: '结构排行', sortOrder: 2 },
-        { viewId: 3, viewName: '偏差对比', sortOrder: 3 },
-      ],
+      viewSwitchItems: isZh
+        ? [
+            { viewId: 1, viewName: '综合概览', sortOrder: 1 },
+            { viewId: 2, viewName: '结构排行', sortOrder: 2 },
+            { viewId: 3, viewName: '偏差对比', sortOrder: 3 },
+          ]
+        : [
+            { viewId: 1, viewName: 'Overview', sortOrder: 1 },
+            { viewId: 2, viewName: 'Breakdown', sortOrder: 2 },
+            { viewId: 3, viewName: 'Variance', sortOrder: 3 },
+          ],
       columns: [
         { name: 'ViewId', dataType: 'int64', formatString: '0', summarizeBy: 'none' },
         { name: 'ViewName', dataType: 'string', sortByColumn: 'SortOrder', summarizeBy: 'none' },
@@ -1027,75 +1060,75 @@ export function buildHeuristicBlueprint(
       findColumnByPattern(fCols, /大区|区域|部门|产品|品类|渠道|region|product|category|channel/i, 'string') ??
       fCols.find((c) => c.dataType === 'string' && c.roleHint !== 'scenario');
 
-    let primaryRevMeasureName = '核心指标总额';
+    let primaryRevMeasureName = isZh ? '核心指标总额' : 'Total Revenue';
     if (revCol) {
-      primaryRevMeasureName = `总${sanitizeIdentifier(revCol.name)}`;
+      primaryRevMeasureName = isZh ? `总${sanitizeIdentifier(revCol.name)}` : `Total ${sanitizeIdentifier(revCol.name)}`;
       pushM({
         name: primaryRevMeasureName,
         recipe: 'sum',
         group: 'base',
         args: { table: fName, column: revCol.name },
         formatString: '#,0;(#,0);0',
-        description: `${fName}[${revCol.name}] 汇总值`,
+        description: isZh ? `${fName}[${revCol.name}] 汇总值` : `Sum of ${fName}[${revCol.name}]`,
       });
     }
 
     if (costCol) {
-      const costMeasureName = `总${sanitizeIdentifier(costCol.name)}`;
+      const costMeasureName = isZh ? `总${sanitizeIdentifier(costCol.name)}` : `Total ${sanitizeIdentifier(costCol.name)}`;
       pushM({
         name: costMeasureName,
         recipe: 'sum',
         group: 'base',
         args: { table: fName, column: costCol.name },
         formatString: '#,0;(#,0);0',
-        description: `${fName}[${costCol.name}] 汇总值`,
+        description: isZh ? `${fName}[${costCol.name}] 汇总值` : `Sum of ${fName}[${costCol.name}]`,
       });
 
       if (revCol) {
         pushM({
-          name: '毛利额',
+          name: isZh ? '毛利额' : 'Gross Profit',
           recipe: 'gross_profit',
           group: 'financial',
           args: { revenueMeasure: primaryRevMeasureName, costMeasure: costMeasureName },
           formatString: '#,0;(#,0);0',
-          displayFolder: '04_财务专项',
-          description: '收入减成本毛利额',
+          displayFolder: isZh ? '04_财务专项' : '04_Financial_Metrics',
+          description: isZh ? '收入减成本毛利额' : 'Revenue minus COGS',
         });
         pushM({
-          name: '毛利率',
+          name: isZh ? '毛利率' : 'Gross Margin %',
           recipe: 'gross_margin',
           group: 'financial',
           args: { revenueMeasure: primaryRevMeasureName, costMeasure: costMeasureName },
           formatString: '0.0%',
-          description: '毛利额占收入比例（DIVIDE安全除）',
+          description: isZh ? '毛利额占收入比例（DIVIDE安全除）' : 'Gross profit divided by revenue (safe DIVIDE)',
         });
       }
     }
 
     if (revCol && hasDate) {
       pushM({
-        name: '年初至今累计',
+        name: isZh ? '年初至今累计' : 'YTD Total',
         recipe: 'ytd',
         group: 'time',
         args: { baseMeasure: primaryRevMeasureName, dateTable: 'Dim_Date', dateColumn: 'Date' },
         formatString: '#,0;(#,0);0',
       });
       pushM({
-        name: '同比增减额',
+        name: isZh ? '同比增减额' : 'YoY Delta',
         recipe: 'yoy_delta',
         group: 'time',
         args: { baseMeasure: primaryRevMeasureName, dateTable: 'Dim_Date', dateColumn: 'Date' },
         formatString: '+#,0;-#,0;0',
       });
       pushM({
-        name: '同比增长率',
+        name: isZh ? '同比增长率' : 'YoY Growth %',
         recipe: 'yoy_pct',
         group: 'time',
         args: { baseMeasure: primaryRevMeasureName, dateTable: 'Dim_Date', dateColumn: 'Date' },
         formatString: '+0.0%;-0.0%;0.0%',
       });
       pushM({
-        name: '环比增长率',
+        name: isZh ? '环比增长率' : 'MoM Growth %',
         recipe: 'mom_pct',
         group: 'time',
         args: { baseMeasure: primaryRevMeasureName, dateTable: 'Dim_Date', dateColumn: 'Date' },
@@ -1107,24 +1140,24 @@ export function buildHeuristicBlueprint(
     let budgetMeasureName: string | undefined;
 
     if (revCol && scenarioCol) {
-      actualMeasureName = '实际金额';
-      budgetMeasureName = '预算金额';
+      actualMeasureName = isZh ? '实际金额' : 'Actual';
+      budgetMeasureName = isZh ? '预算金额' : 'Budget';
       pushM({
-        name: '实际金额',
+        name: actualMeasureName,
         recipe: 'actual_locked',
         group: 'variance',
         args: { baseMeasure: primaryRevMeasureName, scenarioTable: fName, scenarioColumn: scenarioCol.name, actualValue: 'ACTUAL' },
         formatString: '#,0;(#,0);0',
       });
       pushM({
-        name: '预算金额',
+        name: budgetMeasureName,
         recipe: 'budget_locked',
         group: 'variance',
         args: { baseMeasure: primaryRevMeasureName, scenarioTable: fName, scenarioColumn: scenarioCol.name, budgetValue: 'BUDGET' },
         formatString: '#,0;(#,0);0',
       });
     } else if (budgetCol) {
-      budgetMeasureName = `总${sanitizeIdentifier(budgetCol.name)}`;
+      budgetMeasureName = isZh ? `总${sanitizeIdentifier(budgetCol.name)}` : `Total ${sanitizeIdentifier(budgetCol.name)}`;
       pushM({
         name: budgetMeasureName,
         recipe: 'sum',
@@ -1134,23 +1167,24 @@ export function buildHeuristicBlueprint(
       });
     }
 
+    const varianceDeltaName = isZh ? '预实偏差额' : 'Variance Delta';
     if (budgetMeasureName) {
       pushM({
-        name: '预实偏差额',
+        name: varianceDeltaName,
         recipe: 'variance_delta',
         group: 'variance',
         args: { actualMeasure: actualMeasureName, budgetMeasure: budgetMeasureName },
         formatString: '+#,0;-#,0;0',
       });
       pushM({
-        name: '预实偏差率',
+        name: isZh ? '预实偏差率' : 'Variance %',
         recipe: 'variance_pct',
         group: 'variance',
         args: { actualMeasure: actualMeasureName, budgetMeasure: budgetMeasureName },
         formatString: '+0.0%;-0.0%;0.0%',
       });
       pushM({
-        name: '预算达成率',
+        name: isZh ? '预算达成率' : 'Attainment %',
         recipe: 'achievement_pct',
         group: 'variance',
         args: { actualMeasure: actualMeasureName, budgetMeasure: budgetMeasureName },
@@ -1160,14 +1194,14 @@ export function buildHeuristicBlueprint(
 
     if (dimCol && revCol) {
       pushM({
-        name: '占比',
+        name: isZh ? '占比' : 'Share of Total',
         recipe: 'share_of_total',
         group: 'ranking',
         args: { baseMeasure: actualMeasureName, dimTable: fName, dimColumn: dimCol.name },
         formatString: '0.0%',
       });
       pushM({
-        name: '帕累托累计占比',
+        name: isZh ? '帕累托累计占比' : 'Pareto Cumulative %',
         recipe: 'pareto_cum_pct',
         group: 'ranking',
         args: { baseMeasure: actualMeasureName, dimTable: fName, dimColumn: dimCol.name },
@@ -1175,23 +1209,26 @@ export function buildHeuristicBlueprint(
       });
     }
 
+    const htmlBannerName = isZh ? 'HTML_核心横幅' : 'HTML_KPI_Banner';
+    const htmlDetailName = isZh ? 'HTML_多视角明细' : 'HTML_MultiView_Detail';
+    const htmlVarianceName = isZh ? 'HTML_重点偏差卡' : 'HTML_Variance_Card';
     if (templateIds.includes('china_multiview') && revCol) {
       pushM({
-        name: 'HTML_核心横幅',
+        name: htmlBannerName,
         recipe: 'html_kpi_grid',
         group: 'html',
         args: {
-          title: `${projectName} · 核心指标`,
+          title: isZh ? `${projectName} · 核心指标` : `${projectName} · Key Metrics`,
           measures: measures.filter((m) => m.group !== 'html').slice(0, 4).map((m) => m.name),
         },
         formatString: '@',
       });
       pushM({
-        name: 'HTML_多视角明细',
+        name: htmlDetailName,
         recipe: 'html_ranking_matrix',
         group: 'html',
         args: {
-          title: '多视角结构排行',
+          title: isZh ? '多视角结构排行' : 'Multi-View Breakdown',
           dimTable: fName,
           dimColumn: dimCol?.name ?? fCols[0].name,
           valueMeasure: actualMeasureName,
@@ -1199,11 +1236,11 @@ export function buildHeuristicBlueprint(
         formatString: '@',
       });
       pushM({
-        name: 'HTML_重点偏差卡',
+        name: htmlVarianceName,
         recipe: 'html_variance_card',
         group: 'html',
         args: {
-          title: '重点偏差速览',
+          title: isZh ? '重点偏差速览' : 'Variance Highlights',
           actualMeasure: actualMeasureName,
           budgetMeasure: budgetMeasureName ?? actualMeasureName,
         },
@@ -1217,14 +1254,21 @@ export function buildHeuristicBlueprint(
     const secondDim = dimCols.find((c) => c.name !== primaryDim)?.name;
     const thirdDim = dimCols.find((c) => c.name !== primaryDim && c.name !== secondDim)?.name;
 
+    const kpiPreferred = new Set([
+      '实际金额', 'Actual', primaryRevMeasureName,
+      '毛利额', 'Gross Profit', '毛利率', 'Gross Margin %',
+      '预算达成率', 'Attainment %', '同比增长率', 'YoY Growth %',
+      '预实偏差额', 'Variance Delta', '预算金额', 'Budget',
+    ]);
     const kpiMeasures = measures
       .filter((m) => m.group !== 'html' && m.group !== 'svg')
-      .filter((m) => ['实际金额', primaryRevMeasureName, '毛利额', '毛利率', '预算达成率', '同比增长率', '预实偏差额', '预算金额'].includes(m.name) || m.group === 'base' || m.group === 'time' || m.group === 'variance' || m.group === 'financial')
+      .filter((m) => kpiPreferred.has(m.name) || m.group === 'base' || m.group === 'time' || m.group === 'variance' || m.group === 'financial')
       .slice(0, 4);
     const kpiNames = kpiMeasures.map((m) => m.name);
 
     const pages: PageSpec[] = templateIds.map((tplId, idx) => {
       const tpl = resolveTemplate(tplId);
+      const tplTitle = isZh ? tpl.displayName : (tpl.displayNameEn ?? tpl.displayName);
       const pageName = `Page_${idx + 1}_${sanitizeIdentifier(tpl.id)}`;
       const slots: Record<string, SlotConfig> = {};
 
@@ -1232,18 +1276,20 @@ export function buildHeuristicBlueprint(
         if (sdef.visualType === 'textbox') {
           slots[slotKey] = {
             visible: true,
-            title: slotKey === 'title_banner' ? projectName : (sdef.defaultTitle ?? tpl.displayName),
+            title: slotKey === 'title_banner' ? projectName : (isZh ? (sdef.defaultTitle ?? tplTitle) : tplTitle),
             subtitle:
               slotKey === 'summary_note'
-                ? '本报表由「报表积木 · BI Blocks」确定性生成，支持切片器联动分析与多维钻取。'
-                : '数据源自本地清洗模型 · 切片联动预览',
+                ? (isZh
+                    ? '本报表由「报表积木 · BI Blocks」确定性生成，支持切片器联动分析与多维钻取。'
+                    : 'Deterministically compiled by BI Blocks — interactive slicers & multidimensional drilldown ready.')
+                : (isZh ? '数据源自本地清洗模型 · 切片联动预览' : 'Powered by local cleaned model · Live slicer preview'),
           };
         } else if (sdef.visualType === 'actionButton') {
           slots[slotKey] = {
             visible: true,
-            label: sdef.defaultTitle ?? (sdef.action === 'Back' ? '返回' : '进入页面'),
+            label: isZh ? (sdef.defaultTitle ?? (sdef.action === 'Back' ? '返回' : '进入页面')) : (sdef.action === 'Back' ? 'Back' : 'Open Page'),
             action: sdef.action ?? 'PageNavigation',
-            targetPage: sdef.action === 'Back' ? undefined : undefined,
+            targetPage: undefined,
           };
         } else if (sdef.visualType === 'slicer') {
           if (sdef.style === 'horizontal_tile') {
@@ -1252,7 +1298,7 @@ export function buildHeuristicBlueprint(
               table: 'Dim_ViewSwitch',
               column: 'ViewName',
               style: 'horizontal_tile',
-              title: '分析视角',
+              title: isZh ? '分析视角' : 'View Switch',
             };
           } else {
             const slicerMap: Record<string, { table: string; col: string }> = {
@@ -1274,7 +1320,7 @@ export function buildHeuristicBlueprint(
         } else if (sdef.visualType === 'lineChart') {
           slots[slotKey] = {
             visible: true,
-            title: sdef.defaultTitle ?? '趋势走势',
+            title: isZh ? (sdef.defaultTitle ?? '趋势走势') : (slotKey === 'trend_dual_chart' ? 'Actual vs. Budget Trend' : 'Monthly Trend'),
             category: hasDate ? { table: 'Dim_Date', column: 'YearMonth' } : { table: fName, column: primaryDim },
             y: [
               { measure: actualMeasureName },
@@ -1284,14 +1330,14 @@ export function buildHeuristicBlueprint(
         } else if (sdef.visualType === 'clusteredBarChart' || sdef.visualType === 'clusteredColumnChart') {
           slots[slotKey] = {
             visible: true,
-            title: sdef.defaultTitle ?? '维度对比',
+            title: isZh ? (sdef.defaultTitle ?? '维度对比') : (slotKey === 'variance_chart' ? 'Variance by Dimension' : 'Breakdown by Dimension'),
             category: { table: fName, column: primaryDim },
-            y: [{ measure: slotKey === 'variance_chart' && budgetMeasureName ? '预实偏差额' : actualMeasureName }],
+            y: [{ measure: slotKey === 'variance_chart' && budgetMeasureName ? varianceDeltaName : actualMeasureName }],
           };
         } else if (sdef.visualType === 'tableEx') {
           slots[slotKey] = {
             visible: true,
-            title: sdef.defaultTitle ?? '明细汇总表',
+            title: isZh ? (sdef.defaultTitle ?? '明细汇总表') : (tpl.id === 'detail_drillthrough' ? 'Detail Export Table' : 'Executive Summary Table'),
             columns: [
               ...(hasDate ? [{ table: 'Dim_Date', column: 'YearMonth' }] : []),
               { table: fName, column: primaryDim },
@@ -1302,7 +1348,7 @@ export function buildHeuristicBlueprint(
         } else if (sdef.visualType === 'pivotTable') {
           slots[slotKey] = {
             visible: true,
-            title: sdef.defaultTitle ?? '透视分析矩阵',
+            title: isZh ? (sdef.defaultTitle ?? '透视分析矩阵') : 'Multidimensional Pivot Matrix',
             rows: [
               { table: fName, column: primaryDim },
               ...(secondDim ? [{ table: fName, column: secondDim }] : []),
@@ -1319,13 +1365,15 @@ export function buildHeuristicBlueprint(
                 : 'ranking';
           const mName =
             slotKey === 'html_banner'
-              ? 'HTML_核心横幅'
+              ? htmlBannerName
               : slotKey === 'html_interactive'
-                ? 'HTML_重点偏差卡'
-                : 'HTML_多视角明细';
+                ? htmlVarianceName
+                : htmlDetailName;
           slots[slotKey] = {
             visible: true,
-            title: sdef.defaultTitle ?? 'HTML 复合视图',
+            title: isZh
+              ? (sdef.defaultTitle ?? 'HTML 复合视图')
+              : (variant === 'banner' ? 'KPI Composite Banner' : variant === 'variance' ? 'Variance Highlights' : 'Dynamic Breakdown'),
             measure: mName,
             htmlVariant: variant,
           };
@@ -1335,7 +1383,7 @@ export function buildHeuristicBlueprint(
       return {
         id: `page_${idx + 1}`,
         name: pageName,
-        displayName: tpl.displayName,
+        displayName: tplTitle,
         templateId: tpl.id,
         hidden: Boolean(tpl.defaultHidden),
         slots,
@@ -1350,7 +1398,7 @@ export function buildHeuristicBlueprint(
         const navKey = `nav_${i}`;
         const target = targetPages[i - 1];
         if (target && coverPage.slots[navKey]) {
-          coverPage.slots[navKey].label = `进入 · ${target.displayName}`;
+          coverPage.slots[navKey].label = isZh ? `进入 · ${target.displayName}` : `Open · ${target.displayName}`;
           coverPage.slots[navKey].targetPage = target.name;
         } else if (coverPage.slots[navKey]) {
           coverPage.slots[navKey].visible = false;
@@ -1361,6 +1409,7 @@ export function buildHeuristicBlueprint(
     return {
       version: '3.0',
       projectName,
+      culture,
       themeId,
       dataMode,
       extractConformedDims,
@@ -1378,6 +1427,7 @@ export function buildHeuristicBlueprint(
   return {
     version: '3.0',
     projectName,
+    culture,
     themeId,
     dataMode,
     extractConformedDims,

@@ -1,8 +1,18 @@
-import type { CleaningSteps, ColumnDataType, ProfiledColumn, ProfiledTable } from '../types/blueprint';
+import type { CleaningSteps, ColumnDataType, ModelCulture, ProfiledColumn, ProfiledTable } from '../types/blueprint';
 
 export const DATA_FOLDER_PLACEHOLDER = 'DATA_FOLDER_PATH';
 
-export const DEFAULT_SUBTOTAL_TOKENS = ['合计', '小计', '总计', '汇总', 'total', 'subtotal'];
+export const DEFAULT_SUBTOTAL_TOKENS = [
+  '合计',
+  '小计',
+  '总计',
+  '汇总',
+  'grand total',
+  'sub-total',
+  'subtotal',
+  'total',
+  'summary',
+];
 
 function mStr(value: string): string {
   return `"${String(value).replace(/"/g, '""')}"`;
@@ -86,7 +96,11 @@ export function buildInlineTableM(
   ].join('\n');
 }
 
-export function buildDimDateM(startYear = 2024, endYear = 2027): string {
+export function buildDimDateM(startYear = 2024, endYear = 2027, culture: ModelCulture = 'en-US'): string {
+  const monthLabelExpr =
+    culture === 'zh-CN'
+      ? 'Number.ToText(Date.Month([Date])) & "月"'
+      : 'Date.ToText([Date], "MMM", "en-US")';
   return [
     'let',
     `    StartDate = #date(${Math.trunc(startYear)}, 1, 1),`,
@@ -100,7 +114,7 @@ export function buildDimDateM(startYear = 2024, endYear = 2027): string {
     '    AddMonthNum = Table.AddColumn(AddQuarter, "MonthNum", each Date.Month([Date]), Int64.Type),',
     '    AddYearMonth = Table.AddColumn(AddMonthNum, "YearMonth", each Date.ToText([Date], "yyyy-MM"), type text),',
     '    AddYearMonthSort = Table.AddColumn(AddYearMonth, "YearMonthSort", each Date.Year([Date]) * 100 + Date.Month([Date]), Int64.Type),',
-    '    AddMonthLabel = Table.AddColumn(AddYearMonthSort, "MonthLabel", each Number.ToText(Date.Month([Date])) & "月", type text)',
+    `    AddMonthLabel = Table.AddColumn(AddYearMonthSort, "MonthLabel", each ${monthLabelExpr}, type text)`,
     'in',
     '    AddMonthLabel',
   ].join('\n');
@@ -169,9 +183,11 @@ function buildNumericCleanFn(isPercent: boolean): string {
     'vRaw = if _ = null then "" else Text.Trim(Text.From(_)),',
     'vNoFull = Text.Replace(vRaw, Character.FromNumber(12288), ""),',
     'vNoSpace = Text.Replace(vNoFull, " ", ""),',
-    'vUpper = Text.Upper(vNoSpace),',
+    'vIsParenNeg = Text.StartsWith(vNoSpace, "(") and Text.EndsWith(vNoSpace, ")"),',
+    'vSigned = if vIsParenNeg then "-" & Text.Middle(vNoSpace, 1, Text.Length(vNoSpace) - 2) else vNoSpace,',
+    'vUpper = Text.Upper(vSigned),',
     'vIsBad = List.Contains({"", "-", "--", "—", "N/A", "NA", "#DIV/0!", "#N/A", "#VALUE!", "#REF!"}, vUpper),',
-    'vNoCur = Text.Replace(Text.Replace(Text.Replace(Text.Replace(vNoSpace, ",", ""), "¥", ""), "￥", ""), "$", ""),',
+    'vNoCur = Text.Replace(Text.Replace(Text.Replace(Text.Replace(Text.Replace(Text.Replace(vSigned, ",", ""), "¥", ""), "￥", ""), "$", ""), "€", ""), "£", ""),',
     'vHasPct = Text.EndsWith(vNoCur, "%"),',
     'vNoPct = if vHasPct then Text.Start(vNoCur, Text.Length(vNoCur) - 1) else vNoCur,',
     `vNum = if vIsBad then null else if vHasPct then (try Number.From(vNoPct) / 100 otherwise null) else (${scaleExpr})`,

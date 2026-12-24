@@ -1,4 +1,4 @@
-import { HTML_CONTENT_SECURE_GUID, type GateFinding, type GateReport } from '../types/blueprint';
+import { HTML_CONTENT_SECURE_GUID, type AppLocale, type GateFinding, type GateReport } from '../types/blueprint';
 
 const PERSONAL_PATH_RE = /(?:[A-Za-z]:\\+Users\\+[^\\"'\s]+|\/Users\/[A-Za-z0-9._-]+\/)/i;
 const SECRET_RE = /(?:Password\s*=|AccountKey\s*=|SharedAccessSignature\s*=|Bearer\s+[A-Za-z0-9\-._~+/]{12,})/i;
@@ -75,10 +75,13 @@ function boxesOverlap(
  * Deterministic G1 static quality gate covering TMDL syntax, DAX safety, HTML whitelist,
  * personal-path/secret isolation, PBIR schema integrity, and 1600x900 zero-overlap geometry.
  */
-export function runStaticGates(files: Map<string, string | Uint8Array>): GateReport {
+export function runStaticGates(
+  files: Map<string, string | Uint8Array>,
+  options: { locale?: AppLocale } = {},
+): GateReport {
+  const isZh = options.locale === 'zh';
   const findings: GateFinding[] = [];
   const paths = [...files.keys()];
-  const hasCultureFile = paths.some((p) => p.endsWith('/definition/cultures/zh-CN.tmdl'));
 
   // Group visual.json boxes per page
   const pageVisuals = new Map<string, Array<{ file: string; name: string; pos: { x: number; y: number; width: number; height: number } }>>();
@@ -93,7 +96,9 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
         ruleId: 'G-ENC-01',
         severity: 'error',
         file: filePath,
-        message: '文件包含 UTF-8 BOM 头，Power BI Desktop 解析要求无 BOM UTF-8。',
+        message: isZh
+          ? '文件包含 UTF-8 BOM 头，Power BI Desktop 解析要求无 BOM UTF-8。'
+          : 'File contains a UTF-8 BOM; Power BI Desktop requires UTF-8 without BOM.',
       });
     }
 
@@ -103,7 +108,9 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
         ruleId: 'G-SEC-01',
         severity: 'error',
         file: filePath,
-        message: '检测到本机个人绝对路径（/Users/ 或 C:\\Users\\），存在隐私泄露与跨机失效风险。',
+        message: isZh
+          ? '检测到本机个人绝对路径（/Users/ 或 C:\\Users\\），存在隐私泄露与跨机失效风险。'
+          : 'Detected personal absolute path (/Users/ or C:\\Users\\), which leaks privacy and breaks portability.',
       });
     }
     if (SECRET_RE.test(raw)) {
@@ -111,7 +118,7 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
         ruleId: 'G-SEC-02',
         severity: 'error',
         file: filePath,
-        message: '检测到疑似明文密码或密钥凭据。',
+        message: isZh ? '检测到疑似明文密码或密钥凭据。' : 'Detected possible plaintext password, token, or secret.',
       });
     }
 
@@ -121,7 +128,9 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
         ruleId: 'G-HTML-02',
         severity: 'error',
         file: filePath,
-        message: '检测到禁用的嵌入标签（<script>/<iframe>/<object>/<embed>）。',
+        message: isZh
+          ? '检测到禁用的嵌入标签（<script>/<iframe>/<object>/<embed>）。'
+          : 'Detected forbidden embedded tag (<script>/<iframe>/<object>/<embed>).',
       });
     }
     const urlMatches = raw.match(URL_RE) ?? [];
@@ -132,7 +141,7 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
           ruleId: 'G-HTML-03',
           severity: 'warning',
           file: filePath,
-          message: `检测到非白名单外网地址：${url}`,
+          message: isZh ? `检测到非白名单外网地址：${url}` : `Detected non-allowlisted external URL: ${url}`,
         });
       }
     }
@@ -144,16 +153,34 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
           ruleId: 'G-TMDL-01',
           severity: 'error',
           file: filePath,
-          message: 'model.tmdl 中的 ref table / ref cultureInfo 必须顶格第 0 列零缩进。',
+          message: isZh
+            ? 'model.tmdl 中的 ref table / ref cultureInfo 必须顶格第 0 列零缩进。'
+            : 'ref table / ref cultureInfo in model.tmdl must start at column 0 with zero indentation.',
         });
       }
-      if (!hasCultureFile) {
+      const cultureMatch = raw.match(/^ref\s+cultureInfo\s+([A-Za-z0-9-]+)\s*$/m);
+      if (!cultureMatch) {
         findings.push({
           ruleId: 'G-TMDL-01',
           severity: 'error',
           file: filePath,
-          message: '缺少成对的 definition/cultures/zh-CN.tmdl 语言文件。',
+          message: isZh
+            ? 'model.tmdl 缺少顶格 ref cultureInfo <culture> 声明。'
+            : 'model.tmdl is missing a column-0 ref cultureInfo <culture> declaration.',
         });
+      } else {
+        const expectedCulture = cultureMatch[1];
+        const hasPairedCulture = paths.some((p) => p.endsWith(`/definition/cultures/${expectedCulture}.tmdl`));
+        if (!hasPairedCulture) {
+          findings.push({
+            ruleId: 'G-TMDL-01',
+            severity: 'error',
+            file: filePath,
+            message: isZh
+              ? `缺少成对的 definition/cultures/${expectedCulture}.tmdl 语言文件。`
+              : `Missing paired definition/cultures/${expectedCulture}.tmdl file.`,
+          });
+        }
       }
     }
 
@@ -348,8 +375,12 @@ export function runStaticGates(files: Map<string, string | Uint8Array>): GateRep
     status,
     deliveryLabel:
       status === 'PASS'
-        ? '结构校验通过（待 Power BI Desktop 打开验证）'
-        : `校验未通过（${errorCount} 项阻断错误）`,
+        ? isZh
+          ? '结构校验通过（待 Power BI Desktop 打开验证）'
+          : 'Static structure passed (verify in Power BI Desktop)'
+        : isZh
+          ? `校验未通过（${errorCount} 项阻断错误）`
+          : `Validation failed (${errorCount} blocking errors)`,
     errorCount,
     warningCount,
     checkedFiles: paths.length,

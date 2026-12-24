@@ -1,3 +1,6 @@
+export type AppLocale = 'en' | 'zh';
+export type ModelCulture = 'en-US' | 'zh-CN';
+
 export type DirtyIssueType =
   | 'header_offset'
   | 'merged_cells'
@@ -298,7 +301,9 @@ export interface TemplatePageDef {
 export interface ThemeDefinition {
   id: string;
   name: string;
+  nameEn?: string;
   subtitle: string;
+  subtitleEn?: string;
   primary: string;
   secondary: string;
   accent: string;
@@ -317,13 +322,16 @@ export interface TemplateManifest {
   id: string;
   name: string;
   displayName: string;
+  displayNameEn?: string;
   description: string;
+  descriptionEn?: string;
   source: 'builtin' | 'harvested';
   canvas: { width: number; height: number };
   defaultHidden?: boolean;
   requiresOnlineVisualFirstLoad?: boolean;
   autoAppendHiddenExport?: boolean;
   tags: string[];
+  tagsEn?: string[];
   slots: Record<string, TemplateSlotDef>;
   pages?: TemplatePageDef[];
   harvestedThemeJson?: Record<string, unknown>;
@@ -345,6 +353,7 @@ export interface PageSpec {
 export interface ReportBlueprint {
   version: '3.0';
   projectName: string;
+  culture?: ModelCulture;
   themeId: string;
   dataMode: DataExportMode;
   extractConformedDims: boolean;

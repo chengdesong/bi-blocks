@@ -1,56 +1,58 @@
-import type { DaxRecipeGroupId, DaxRecipeName, MeasureSpec, ThemeDefinition } from '../types/blueprint';
+import type { DaxRecipeGroupId, DaxRecipeName, MeasureSpec, ModelCulture, ThemeDefinition } from '../types/blueprint';
 import { getThemeById } from './themes';
 
 export interface DaxRecipeInfo {
   recipe: DaxRecipeName;
   group: DaxRecipeGroupId;
   groupLabel: string;
+  groupLabelEn: string;
   label: string;
+  labelEn: string;
   defaultFormat: string;
 }
 
-export const DAX_RECIPE_GROUPS: Array<{ id: DaxRecipeGroupId; label: string; desc: string }> = [
-  { id: 'base', label: '01 基础聚合与安全比率', desc: '求和、均值、去重计数、DIVIDE 安全除法' },
-  { id: 'time', label: '02 时间智能', desc: 'YTD、同比增减/率、环比增减/率' },
-  { id: 'variance', label: '03 预算 / 目标偏差', desc: '锁定实际/预算情景、偏差额/率、达成率' },
-  { id: 'financial', label: '04 财务专项', desc: '毛利率、百分点变化、期末余额、单位缩放' },
-  { id: 'ranking', label: '05 排名与结构', desc: '占比、帕累托累计占比、TopN 金额' },
-  { id: 'svg', label: '06 原生微图 SVG', desc: '零插件趋势迷你图与偏差条形图' },
-  { id: 'html', label: '07 HTML 复合视觉', desc: '认证版 HTML Content Secure 横幅/排行/偏差卡' },
+export const DAX_RECIPE_GROUPS: Array<{ id: DaxRecipeGroupId; label: string; labelEn: string; desc: string; descEn: string }> = [
+  { id: 'base', label: '01 基础聚合与安全比率', labelEn: '01 Base Aggregations & Ratios', desc: '求和、均值、去重计数、DIVIDE 安全除法', descEn: 'SUM, AVERAGE, DISTINCTCOUNT, safe DIVIDE' },
+  { id: 'time', label: '02 时间智能', labelEn: '02 Time Intelligence', desc: 'YTD、同比增减/率、环比增减/率', descEn: 'YTD, YoY delta/%, MoM delta/%' },
+  { id: 'variance', label: '03 预算 / 目标偏差', labelEn: '03 Budget & Variance', desc: '锁定实际/预算情景、偏差额/率、达成率', descEn: 'Scenario-locked Actual/Budget, variance, attainment' },
+  { id: 'financial', label: '04 财务专项', labelEn: '04 Financial Metrics', desc: '毛利率、百分点变化、期末余额、单位缩放', descEn: 'Gross profit/margin, pp delta, EOP balance, scaling' },
+  { id: 'ranking', label: '05 排名与结构', labelEn: '05 Ranking & Structure', desc: '占比、帕累托累计占比、TopN 金额', descEn: 'Share of total, Pareto cumulative %, Top N' },
+  { id: 'svg', label: '06 原生微图 SVG', labelEn: '06 Native SVG Microcharts', desc: '零插件趋势迷你图与偏差条形图', descEn: 'Zero-plugin sparklines & variance bars' },
+  { id: 'html', label: '07 HTML 复合视觉', labelEn: '07 Certified HTML Visuals', desc: '认证版 HTML Content Secure 横幅/排行/偏差卡', descEn: 'Microsoft-certified HTML Content Secure cards & tables' },
 ];
 
 export const DAX_RECIPE_CATALOG: DaxRecipeInfo[] = [
-  { recipe: 'sum', group: 'base', groupLabel: '01_基础聚合', label: '求和汇总', defaultFormat: '#,0;(#,0);0' },
-  { recipe: 'avg', group: 'base', groupLabel: '01_基础聚合', label: '平均值', defaultFormat: '#,0.0' },
-  { recipe: 'distinct_count', group: 'base', groupLabel: '01_基础聚合', label: '去重计数', defaultFormat: '#,0' },
-  { recipe: 'ratio', group: 'base', groupLabel: '01_基础聚合', label: '安全比率', defaultFormat: '0.0%' },
-  { recipe: 'ytd', group: 'time', groupLabel: '02_时间智能', label: '年初至今累计', defaultFormat: '#,0;(#,0);0' },
-  { recipe: 'yoy_delta', group: 'time', groupLabel: '02_时间智能', label: '同比增减额', defaultFormat: '+#,0;-#,0;0' },
-  { recipe: 'yoy_pct', group: 'time', groupLabel: '02_时间智能', label: '同比增长率', defaultFormat: '+0.0%;-0.0%;0.0%' },
-  { recipe: 'mom_delta', group: 'time', groupLabel: '02_时间智能', label: '环比增减额', defaultFormat: '+#,0;-#,0;0' },
-  { recipe: 'mom_pct', group: 'time', groupLabel: '02_时间智能', label: '环比增长率', defaultFormat: '+0.0%;-0.0%;0.0%' },
-  { recipe: 'actual_locked', group: 'variance', groupLabel: '03_预算偏差', label: '锁定实际情景', defaultFormat: '#,0;(#,0);0' },
-  { recipe: 'budget_locked', group: 'variance', groupLabel: '03_预算偏差', label: '锁定预算情景', defaultFormat: '#,0;(#,0);0' },
-  { recipe: 'variance_delta', group: 'variance', groupLabel: '03_预算偏差', label: '预实偏差额', defaultFormat: '+#,0;-#,0;0' },
-  { recipe: 'variance_pct', group: 'variance', groupLabel: '03_预算偏差', label: '预实偏差率', defaultFormat: '+0.0%;-0.0%;0.0%' },
-  { recipe: 'achievement_pct', group: 'variance', groupLabel: '03_预算偏差', label: '目标达成率', defaultFormat: '0.0%' },
-  { recipe: 'gross_profit', group: 'financial', groupLabel: '04_财务专项', label: '毛利额', defaultFormat: '#,0;(#,0);0' },
-  { recipe: 'gross_margin', group: 'financial', groupLabel: '04_财务专项', label: '毛利率', defaultFormat: '0.0%' },
-  { recipe: 'margin_pp_delta', group: 'financial', groupLabel: '04_财务专项', label: '毛利率百分点差', defaultFormat: '+0.0"pp";-0.0"pp";0.0"pp"' },
-  { recipe: 'semi_additive_eop', group: 'financial', groupLabel: '04_财务专项', label: '期末余额', defaultFormat: '#,0' },
-  { recipe: 'unit_scaled', group: 'financial', groupLabel: '04_财务专项', label: '单位缩放', defaultFormat: '#,0.0' },
-  { recipe: 'share_of_total', group: 'ranking', groupLabel: '05_排名结构', label: '合计占比', defaultFormat: '0.0%' },
-  { recipe: 'pareto_cum_pct', group: 'ranking', groupLabel: '05_排名结构', label: '帕累托累计占比', defaultFormat: '0.0%' },
-  { recipe: 'topn_amount', group: 'ranking', groupLabel: '05_排名结构', label: 'TopN 合计金额', defaultFormat: '#,0' },
-  { recipe: 'svg_sparkline', group: 'svg', groupLabel: '06_原生SVG', label: '趋势迷你折线图', defaultFormat: '@' },
-  { recipe: 'svg_variance_bar', group: 'svg', groupLabel: '06_原生SVG', label: '偏差迷你条形图', defaultFormat: '@' },
-  { recipe: 'html_kpi_grid', group: 'html', groupLabel: '07_HTML复合', label: 'HTML KPI 横幅', defaultFormat: '@' },
-  { recipe: 'html_variance_card', group: 'html', groupLabel: '07_HTML复合', label: 'HTML 偏差速览卡', defaultFormat: '@' },
-  { recipe: 'html_ranking_matrix', group: 'html', groupLabel: '07_HTML复合', label: 'HTML 排行矩阵', defaultFormat: '@' },
-  { recipe: 'html_pareto_svg', group: 'html', groupLabel: '07_HTML复合', label: 'HTML 帕累托图', defaultFormat: '@' },
-  { recipe: 'html_sparkline_card', group: 'html', groupLabel: '07_HTML复合', label: 'HTML 趋势卡片', defaultFormat: '@' },
-  { recipe: 'html_rowspan_detail', group: 'html', groupLabel: '07_HTML复合', label: 'HTML 合并行明细', defaultFormat: '@' },
-  { recipe: 'raw_dax', group: 'custom', groupLabel: '00_自定义', label: '自定义 DAX', defaultFormat: '#,0.0' },
+  { recipe: 'sum', group: 'base', groupLabel: '01_基础聚合', groupLabelEn: '01_Base_Aggregations', label: '求和汇总', labelEn: 'Sum', defaultFormat: '#,0;(#,0);0' },
+  { recipe: 'avg', group: 'base', groupLabel: '01_基础聚合', groupLabelEn: '01_Base_Aggregations', label: '平均值', labelEn: 'Average', defaultFormat: '#,0.0' },
+  { recipe: 'distinct_count', group: 'base', groupLabel: '01_基础聚合', groupLabelEn: '01_Base_Aggregations', label: '去重计数', labelEn: 'Distinct Count', defaultFormat: '#,0' },
+  { recipe: 'ratio', group: 'base', groupLabel: '01_基础聚合', groupLabelEn: '01_Base_Aggregations', label: '安全比率', labelEn: 'Safe Ratio', defaultFormat: '0.0%' },
+  { recipe: 'ytd', group: 'time', groupLabel: '02_时间智能', groupLabelEn: '02_Time_Intelligence', label: '年初至今累计', labelEn: 'Year-to-Date (YTD)', defaultFormat: '#,0;(#,0);0' },
+  { recipe: 'yoy_delta', group: 'time', groupLabel: '02_时间智能', groupLabelEn: '02_Time_Intelligence', label: '同比增减额', labelEn: 'YoY Delta', defaultFormat: '+#,0;-#,0;0' },
+  { recipe: 'yoy_pct', group: 'time', groupLabel: '02_时间智能', groupLabelEn: '02_Time_Intelligence', label: '同比增长率', labelEn: 'YoY Growth %', defaultFormat: '+0.0%;-0.0%;0.0%' },
+  { recipe: 'mom_delta', group: 'time', groupLabel: '02_时间智能', groupLabelEn: '02_Time_Intelligence', label: '环比增减额', labelEn: 'MoM Delta', defaultFormat: '+#,0;-#,0;0' },
+  { recipe: 'mom_pct', group: 'time', groupLabel: '02_时间智能', groupLabelEn: '02_Time_Intelligence', label: '环比增长率', labelEn: 'MoM Growth %', defaultFormat: '+0.0%;-0.0%;0.0%' },
+  { recipe: 'actual_locked', group: 'variance', groupLabel: '03_预算偏差', groupLabelEn: '03_Budget_Variance', label: '锁定实际情景', labelEn: 'Actual (Locked)', defaultFormat: '#,0;(#,0);0' },
+  { recipe: 'budget_locked', group: 'variance', groupLabel: '03_预算偏差', groupLabelEn: '03_Budget_Variance', label: '锁定预算情景', labelEn: 'Budget (Locked)', defaultFormat: '#,0;(#,0);0' },
+  { recipe: 'variance_delta', group: 'variance', groupLabel: '03_预算偏差', groupLabelEn: '03_Budget_Variance', label: '预实偏差额', labelEn: 'Variance Delta', defaultFormat: '+#,0;-#,0;0' },
+  { recipe: 'variance_pct', group: 'variance', groupLabel: '03_预算偏差', groupLabelEn: '03_Budget_Variance', label: '预实偏差率', labelEn: 'Variance %', defaultFormat: '+0.0%;-0.0%;0.0%' },
+  { recipe: 'achievement_pct', group: 'variance', groupLabel: '03_预算偏差', groupLabelEn: '03_Budget_Variance', label: '目标达成率', labelEn: 'Attainment %', defaultFormat: '0.0%' },
+  { recipe: 'gross_profit', group: 'financial', groupLabel: '04_财务专项', groupLabelEn: '04_Financial_Metrics', label: '毛利额', labelEn: 'Gross Profit', defaultFormat: '#,0;(#,0);0' },
+  { recipe: 'gross_margin', group: 'financial', groupLabel: '04_财务专项', groupLabelEn: '04_Financial_Metrics', label: '毛利率', labelEn: 'Gross Margin %', defaultFormat: '0.0%' },
+  { recipe: 'margin_pp_delta', group: 'financial', groupLabel: '04_财务专项', groupLabelEn: '04_Financial_Metrics', label: '毛利率百分点差', labelEn: 'Margin pp Delta', defaultFormat: '+0.0"pp";-0.0"pp";0.0"pp"' },
+  { recipe: 'semi_additive_eop', group: 'financial', groupLabel: '04_财务专项', groupLabelEn: '04_Financial_Metrics', label: '期末余额', labelEn: 'End-of-Period Balance', defaultFormat: '#,0' },
+  { recipe: 'unit_scaled', group: 'financial', groupLabel: '04_财务专项', groupLabelEn: '04_Financial_Metrics', label: '单位缩放', labelEn: 'Unit Scaled', defaultFormat: '#,0.0' },
+  { recipe: 'share_of_total', group: 'ranking', groupLabel: '05_排名结构', groupLabelEn: '05_Ranking_Structure', label: '合计占比', labelEn: 'Share of Total', defaultFormat: '0.0%' },
+  { recipe: 'pareto_cum_pct', group: 'ranking', groupLabel: '05_排名结构', groupLabelEn: '05_Ranking_Structure', label: '帕累托累计占比', labelEn: 'Pareto Cumulative %', defaultFormat: '0.0%' },
+  { recipe: 'topn_amount', group: 'ranking', groupLabel: '05_排名结构', groupLabelEn: '05_Ranking_Structure', label: 'TopN 合计金额', labelEn: 'Top N Total', defaultFormat: '#,0' },
+  { recipe: 'svg_sparkline', group: 'svg', groupLabel: '06_原生SVG', groupLabelEn: '06_Native_SVG', label: '趋势迷你折线图', labelEn: 'SVG Sparkline', defaultFormat: '@' },
+  { recipe: 'svg_variance_bar', group: 'svg', groupLabel: '06_原生SVG', groupLabelEn: '06_Native_SVG', label: '偏差迷你条形图', labelEn: 'SVG Variance Bar', defaultFormat: '@' },
+  { recipe: 'html_kpi_grid', group: 'html', groupLabel: '07_HTML复合', groupLabelEn: '07_HTML_Visuals', label: 'HTML KPI 横幅', labelEn: 'HTML KPI Banner', defaultFormat: '@' },
+  { recipe: 'html_variance_card', group: 'html', groupLabel: '07_HTML复合', groupLabelEn: '07_HTML_Visuals', label: 'HTML 偏差速览卡', labelEn: 'HTML Variance Card', defaultFormat: '@' },
+  { recipe: 'html_ranking_matrix', group: 'html', groupLabel: '07_HTML复合', groupLabelEn: '07_HTML_Visuals', label: 'HTML 排行矩阵', labelEn: 'HTML Ranking Matrix', defaultFormat: '@' },
+  { recipe: 'html_pareto_svg', group: 'html', groupLabel: '07_HTML复合', groupLabelEn: '07_HTML_Visuals', label: 'HTML 帕累托图', labelEn: 'HTML Pareto Chart', defaultFormat: '@' },
+  { recipe: 'html_sparkline_card', group: 'html', groupLabel: '07_HTML复合', groupLabelEn: '07_HTML_Visuals', label: 'HTML 趋势卡片', labelEn: 'HTML Sparkline Card', defaultFormat: '@' },
+  { recipe: 'html_rowspan_detail', group: 'html', groupLabel: '07_HTML复合', groupLabelEn: '07_HTML_Visuals', label: 'HTML 合并行明细', labelEn: 'HTML Detail Table', defaultFormat: '@' },
+  { recipe: 'raw_dax', group: 'custom', groupLabel: '00_自定义', groupLabelEn: '00_Custom', label: '自定义 DAX', labelEn: 'Custom DAX', defaultFormat: '#,0.0' },
 ];
 
 export function tmdlQuote(name: string): string {
@@ -81,8 +83,10 @@ function defaultFormat(recipe: DaxRecipeName): string {
   return DAX_RECIPE_CATALOG.find((r) => r.recipe === recipe)?.defaultFormat ?? '#,0.0;(#,0.0);0.0';
 }
 
-function defaultFolder(recipe: DaxRecipeName): string {
-  return DAX_RECIPE_CATALOG.find((r) => r.recipe === recipe)?.groupLabel ?? '00_自定义';
+function defaultFolder(recipe: DaxRecipeName, culture: ModelCulture = 'en-US'): string {
+  const info = DAX_RECIPE_CATALOG.find((r) => r.recipe === recipe);
+  if (!info) return culture === 'zh-CN' ? '00_自定义' : '00_Custom';
+  return culture === 'zh-CN' ? info.groupLabel : info.groupLabelEn;
 }
 
 function escHtmlHex(hex: string): string {
@@ -92,6 +96,7 @@ function escHtmlHex(hex: string): string {
 export function compileMeasureDax(
   spec: MeasureSpec,
   theme: ThemeDefinition = getThemeById('ocean_slate'),
+  culture: ModelCulture = 'en-US',
 ): {
   dax: string;
   formatString: string;
@@ -102,8 +107,12 @@ export function compileMeasureDax(
   const a = spec.args ?? {};
   const recipe = spec.recipe;
   const formatString = spec.formatString || defaultFormat(recipe);
-  const displayFolder = spec.displayFolder || defaultFolder(recipe);
-  const description = spec.description || `${spec.name}（由报表积木 ${recipe} 配方生成）`;
+  const displayFolder = spec.displayFolder || defaultFolder(recipe, culture);
+  const description =
+    spec.description ||
+    (culture === 'zh-CN'
+      ? `${spec.name}（由报表积木 ${recipe} 配方生成）`
+      : `${spec.name} (generated by BI Blocks ${recipe} recipe)`);
   let dataCategory = spec.dataCategory;
 
   const dtTbl = String(a.dateTable ?? 'Dim_Date');
@@ -356,16 +365,19 @@ export function compileMeasureDax(
 export function renderMeasuresTableTmdl(
   measures: MeasureSpec[],
   theme: ThemeDefinition = getThemeById('ocean_slate'),
+  culture: ModelCulture = 'en-US',
 ): string {
   const lines: string[] = [
-    '/// 模型度量值统一容器表（由报表积木自动生成）',
+    culture === 'zh-CN'
+      ? '/// 模型度量值统一容器表（由报表积木自动生成）'
+      : '/// Unified measure container table (generated by BI Blocks)',
     'table _Measures',
     '',
   ];
 
   const active = measures.filter((m) => m.enabled);
   for (const spec of active) {
-    const { dax, formatString, displayFolder, description, dataCategory } = compileMeasureDax(spec, theme);
+    const { dax, formatString, displayFolder, description, dataCategory } = compileMeasureDax(spec, theme, culture);
     const cleanDesc = description.replace(/\r?\n/g, ' ').trim();
     lines.push(`\t/// ${cleanDesc}`);
     const isMultiline = dax.includes('\n');

@@ -1,7 +1,17 @@
 import * as XLSX from 'xlsx';
+import type { AppLocale } from '../types/blueprint';
 
 export const DEMO_PROJECT_NAME = '星河零售经营看板';
 export const DEMO_FILE_NAME = '星河零售_2025财务经营演示.xlsx';
+
+export const DEMO_PROJECT_NAME_EN = 'Northstar_Retail_Executive';
+export const DEMO_FILE_NAME_EN = 'Northstar_Retail_2025_Financial_Sample.xlsx';
+
+export function getDemoMeta(locale: AppLocale = 'en'): { projectName: string; fileName: string } {
+  return locale === 'zh'
+    ? { projectName: DEMO_PROJECT_NAME, fileName: DEMO_FILE_NAME }
+    : { projectName: DEMO_PROJECT_NAME_EN, fileName: DEMO_FILE_NAME_EN };
+}
 
 export interface DemoRawSheetDef {
   fileName: string;
@@ -93,12 +103,94 @@ const DEMO_SHEETS_DEF: DemoRawSheetDef[] = [
   },
 ];
 
+const DEMO_SHEETS_EN: DemoRawSheetDef[] = [
+  {
+    fileName: DEMO_FILE_NAME_EN,
+    sheetName: 'Sales_Detail',
+    fileFormat: 'xlsx',
+    encoding: 'utf-8',
+    matrix: [
+      ['Northstar Retail Corp. — 2025 Sales & COGS Ledger (Synthetic Sample)', '', '', '', '', '', '', ''],
+      ['Note: Built-in sanitized demo covering header offset, vertical merges, accounting negatives, and subtotal rows', '', '', '', '', '', '', ''],
+      [],
+      ['Date', 'Region', 'Channel', 'ProductLine', 'Scenario', 'Revenue', 'COGS', 'Attainment'],
+      ['2025-01-15', 'North America', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,280,500', '$742,000', '104.2%'],
+      ['2025-01-20', '', 'E-Commerce', 'Smart Home', 'ACTUAL', '$960,200', '$556,900', '98.5%'],
+      ['2025-01-22', '', 'Partner', 'Wellness', 'ACTUAL', '$640,000', '$390,400', '101.0%'],
+      ['2025-01-15', 'North America', 'Direct Store', 'Smart Home', 'ACTUAL', '$128,000', '$74,200', '104.2%'],
+      ['2025-02-12', 'Europe', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,150,000', '$667,000', '99.1%'],
+      ['2025-02-18', '', 'E-Commerce', 'Audio & Video', 'ACTUAL', '$845,600', '$515,800', '96.3%'],
+      ['2025-02-26', 'APAC', 'Partner', 'Wellness', 'ACTUAL', '$730,400', '$438,200', '102.7%'],
+      ['2025-03-10', 'North America', 'Direct Store', 'Audio & Video', 'ACTUAL', '$1,390,800', '$792,800', '107.8%'],
+      ['2025-03-15', '', 'E-Commerce', 'Smart Home', 'ACTUAL', '$1,120,000', '$638,400', '105.4%'],
+      ['2025-03-24', 'Europe', 'Partner', 'Wellness', 'ACTUAL', '($48,500)', '$12,300', '-'],
+      ['2025-04-09', 'APAC', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,080,000', '$626,400', '101.5%'],
+      ['2025-04-18', 'North America', 'E-Commerce', 'Wellness', 'ACTUAL', '$945,300', '$548,200', '103.6%'],
+      ['2025-04-25', 'LATAM', 'Partner', 'Audio & Video', 'ACTUAL', '$590,000', '$365,800', '95.2%'],
+      ['2025-05-11', 'North America', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,480,000', '$843,600', '109.4%'],
+      ['2025-05-19', 'Europe', 'E-Commerce', 'Audio & Video', 'ACTUAL', '$1,030,400', '$607,900', '104.8%'],
+      ['2025-05-28', 'APAC', 'Direct Store', 'Wellness', 'ACTUAL', '$820,000', '$483,800', '100.2%'],
+      ['2025-06-08', 'North America', 'E-Commerce', 'Smart Home', 'ACTUAL', '$1,720,000', '$963,200', '114.7%'],
+      ['2025-06-18', 'Europe', 'Direct Store', 'Audio & Video', 'ACTUAL', '$1,340,600', '$764,100', '110.5%'],
+      ['2025-06-25', 'LATAM', 'Partner', 'Smart Home', 'ACTUAL', '$715,800', '$429,500', '98.9%'],
+      ['2025-01-31', 'North America', 'Direct Store', 'Smart Home', 'BUDGET', '$1,220,000', '$707,600', '100.0%'],
+      ['2025-02-28', 'Europe', 'Direct Store', 'Smart Home', 'BUDGET', '$1,160,000', '$672,800', '100.0%'],
+      ['2025-03-31', 'North America', 'Direct Store', 'Audio & Video', 'BUDGET', '$1,290,000', '$735,300', '100.0%'],
+      ['2025-04-30', 'APAC', 'Direct Store', 'Smart Home', 'BUDGET', '$1,060,000', '$614,800', '100.0%'],
+      ['2025-05-31', 'North America', 'Direct Store', 'Smart Home', 'BUDGET', '$1,350,000', '$769,500', '100.0%'],
+      ['2025-06-30', 'North America', 'E-Commerce', 'Smart Home', 'BUDGET', '$1,500,000', '$840,000', '100.0%'],
+      ['2024-01-15', 'North America', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,090,000', '$654,000', '100.0%'],
+      ['2024-02-15', 'Europe', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,020,000', '$612,000', '98.0%'],
+      ['2024-03-15', 'North America', 'E-Commerce', 'Audio & Video', 'ACTUAL', '$1,180,000', '$696,200', '102.0%'],
+      ['2024-04-15', 'APAC', 'Direct Store', 'Wellness', 'ACTUAL', '$910,000', '$555,100', '97.5%'],
+      ['2024-05-15', 'North America', 'Direct Store', 'Smart Home', 'ACTUAL', '$1,260,000', '$743,400', '103.2%'],
+      ['2024-06-15', 'Europe', 'E-Commerce', 'Smart Home', 'ACTUAL', '$1,410,000', '$817,800', '106.0%'],
+      ['', 'Grand Total', '', '', '', '$31,760,100', '$18,616,800', 'N/A'],
+      ['', 'Subtotal', '', '', '', '$17,910,000', '$10,410,000', '#DIV/0!'],
+    ],
+    verticalMerges: [
+      { startRow: 4, endRow: 6, col: 1 },
+      { startRow: 8, endRow: 9, col: 1 },
+      { startRow: 11, endRow: 12, col: 1 },
+    ],
+  },
+  {
+    fileName: DEMO_FILE_NAME_EN,
+    sheetName: 'Monthly_Budget_Wide',
+    fileFormat: 'xlsx',
+    encoding: 'utf-8',
+    matrix: [
+      ['Region', 'ProductLine', 'Jan 2025', 'Feb 2025', 'Mar 2025', 'Apr 2025', 'May 2025', 'Jun 2025'],
+      ['North America', 'Smart Home', '1,220,000', '1,180,000', '1,300,000', '1,250,000', '1,380,000', '1,550,000'],
+      ['Europe', 'Audio & Video', '780,000', '820,000', '860,000', '910,000', '980,000', '1,200,000'],
+      ['APAC', 'Wellness', '650,000', '710,000', '730,000', '760,000', '810,000', '860,000'],
+      ['LATAM', 'Smart Home', '520,000', '540,000', '580,000', '600,000', '640,000', '700,000'],
+    ],
+    verticalMerges: [],
+  },
+  {
+    fileName: DEMO_FILE_NAME_EN,
+    sheetName: 'Products_Master',
+    fileFormat: 'xlsx',
+    encoding: 'utf-8',
+    matrix: [
+      ['ProductLine', 'CategoryLead', 'MarginTarget'],
+      ['Smart Home', 'Alex Chen', '42%'],
+      ['Wellness', 'Maya Lin', '38%'],
+      ['Audio & Video', 'David Park', '41%'],
+      ['Smart Home', 'Alex Chen', '42%'],
+    ],
+    verticalMerges: [],
+  },
+];
+
 /**
  * Returns cloned raw demo sheets directly (zero XLSX binary encode/decode roundtrip)
  * so instant demo loading works reliably in every WebView2 / browser environment.
  */
-export function createDemoRawSheets(): DemoRawSheetDef[] {
-  return DEMO_SHEETS_DEF.map((s) => ({
+export function createDemoRawSheets(locale: AppLocale = 'zh'): DemoRawSheetDef[] {
+  const source = locale === 'en' ? DEMO_SHEETS_EN : DEMO_SHEETS_DEF;
+  return source.map((s) => ({
     ...s,
     matrix: s.matrix.map((row) => [...row]),
     verticalMerges: s.verticalMerges.map((m) => ({ ...m })),
@@ -110,11 +202,12 @@ export function createDemoRawSheets(): DemoRawSheetDef[] {
  * can experience all 7 dirty-data checks, real-data interactive preview, and PBIP export
  * within 10 seconds of launching the app.
  */
-export function createDemoWorkbookBuffer(): Uint8Array {
+export function createDemoWorkbookBuffer(locale: AppLocale = 'zh'): Uint8Array {
+  const source = locale === 'en' ? DEMO_SHEETS_EN : DEMO_SHEETS_DEF;
   const wb = XLSX.utils.book_new();
-  for (const sheet of DEMO_SHEETS_DEF) {
+  for (const sheet of source) {
     const ws = XLSX.utils.aoa_to_sheet(sheet.matrix);
-    if (sheet.sheetName === '销售明细') {
+    if (sheet.verticalMerges.length > 0) {
       ws['!merges'] = [
         { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
         ...sheet.verticalMerges.map((m) => ({

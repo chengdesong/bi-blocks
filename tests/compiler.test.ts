@@ -47,6 +47,7 @@ describe('PBIP deterministic compiler & G1 static gates', () => {
         templateIds: BUILTIN_TEMPLATES.map((t) => t.id),
         themeId: mode === 'local_folder' ? 'ocean_slate' : 'emerald_ledger',
         dataMode: mode,
+        culture: 'zh-CN',
       });
       const result = await compileProjectBundle(bp, cleanedMap);
 
@@ -86,6 +87,7 @@ describe('PBIP deterministic compiler & G1 static gates', () => {
       templateIds: ['china_multiview'],
       themeId: 'tech_indigo',
       dataMode: 'inline_embedded',
+      culture: 'zh-CN',
     });
 
     // Hide right interactive slot -> html_detail widens to 1552 cleanly
@@ -127,6 +129,32 @@ describe('PBIP deterministic compiler & G1 static gates', () => {
     expect(detailVisualEntry).toBeDefined();
     const detailJson = JSON.parse(detailVisualEntry![1] as string);
     expect(detailJson.position.width).toBe(1552);
+  });
+
+  it('compiles en-US default culture with paired en-US.tmdl and rejects missing culture file', async () => {
+    const { plan, cleanedMap } = buildDemoCleaned();
+    const bp = buildHeuristicBlueprint(plan, cleanedMap, {
+      projectName: 'GlobalEnDemo',
+      templateIds: ['executive_overview'],
+      themeId: 'ocean_slate',
+      dataMode: 'inline_embedded',
+    });
+    const result = await compileProjectBundle(bp, cleanedMap);
+    expect(result.gateReport.status).toBe('PASS');
+    expect(result.gateReport.errorCount).toBe(0);
+    expect(result.gateReport.deliveryLabel).toContain('Static structure passed');
+
+    const modelTmdl = result.files.get('GlobalEnDemo.SemanticModel/definition/model.tmdl') as string;
+    expect(modelTmdl).toContain('sourceQueryCulture: en-US');
+    expect(modelTmdl).toMatch(/^ref cultureInfo en-US$/m);
+    expect(result.files.has('GlobalEnDemo.SemanticModel/definition/cultures/en-US.tmdl')).toBe(true);
+
+    // Negative check: remove paired culture file -> G-TMDL-01 FAIL
+    const broken = new Map(result.files);
+    broken.delete('GlobalEnDemo.SemanticModel/definition/cultures/en-US.tmdl');
+    const badGate = runStaticGates(broken);
+    expect(badGate.status).toBe('FAIL');
+    expect(badGate.findings.some((f) => f.ruleId === 'G-TMDL-01')).toBe(true);
   });
 
   it('catches injected defects in G1 static gates', () => {

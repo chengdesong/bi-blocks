@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Eye, FilterX } from 'lucide-react';
 import { resolveTemplate } from '../../engine/templates';
 import { getThemeById } from '../../engine/themes';
+import { useI18n } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
 import { VisualCardRenderer } from './VisualCardRenderer';
 
@@ -16,6 +17,7 @@ export function LiveCanvas() {
     activeFilters,
     clearFilters,
   } = useStudioStore();
+  const { tr } = useI18n();
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.55);
@@ -38,7 +40,7 @@ export function LiveCanvas() {
   if (!blueprint || !blueprint.pages[selectedPageIndex]) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-slate-500">
-        尚未生成看板页面，请先在「新建看板」导入数据或载入演示数据。
+        {tr('canvas.liveEmpty')}
       </div>
     );
   }
@@ -59,7 +61,7 @@ export function LiveCanvas() {
       <div className="mb-2 flex w-full max-w-[1600px] items-center justify-between text-[11px] text-slate-600">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 font-medium shadow-xs">
           <Eye className="h-3.5 w-3.5 text-blue-700" />
-          16:9 高保真结构与真实数据预览（最终渲染以 Power BI Desktop 为准）
+          {tr('canvas.previewBadge')}
         </span>
         {filterCount > 0 && (
           <button
@@ -71,7 +73,7 @@ export function LiveCanvas() {
             className="inline-flex items-center gap-1 rounded-full bg-blue-700 px-3 py-1 font-medium text-white shadow-xs hover:bg-blue-800"
           >
             <FilterX className="h-3 w-3" />
-            清除 {filterCount} 项筛选
+            {tr('canvas.clearFilters', { count: filterCount })}
           </button>
         )}
       </div>

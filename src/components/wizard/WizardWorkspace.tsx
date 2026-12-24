@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, LayoutGrid } from 'lucide-react';
+import { useI18n, type I18nKey } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
 import { DirtyAuditStep } from './DirtyAuditStep';
 import { DropZoneStep } from './DropZoneStep';
@@ -6,16 +7,17 @@ import { ExportStep } from './ExportStep';
 import { ModelMeasuresStep } from './ModelMeasuresStep';
 import { TemplateThemeStep } from './TemplateThemeStep';
 
-const STEPS: Array<{ id: 1 | 2 | 3 | 4 | 5; label: string }> = [
-  { id: 1, label: '导入数据' },
-  { id: 2, label: '脏数据体检' },
-  { id: 3, label: '建模与指标' },
-  { id: 4, label: '母版与配色' },
-  { id: 5, label: '体检与导出' },
+const STEPS: Array<{ id: 1 | 2 | 3 | 4 | 5; labelKey: I18nKey }> = [
+  { id: 1, labelKey: 'wizard.step1' },
+  { id: 2, labelKey: 'wizard.step2' },
+  { id: 3, labelKey: 'wizard.step3' },
+  { id: 4, labelKey: 'wizard.step4' },
+  { id: 5, labelKey: 'wizard.step5' },
 ];
 
 export function WizardWorkspace() {
   const { wizardStep, setWizardStep, cleaningPlan, setActiveTab } = useStudioStore();
+  const { tr } = useI18n();
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -32,7 +34,7 @@ export function WizardWorkspace() {
                   type="button"
                   disabled={disabled}
                   onClick={() => setWizardStep(s.id)}
-                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition ${
                     current
                       ? 'bg-blue-700 text-white'
                       : done
@@ -47,7 +49,7 @@ export function WizardWorkspace() {
                   >
                     {done ? <Check className="h-3 w-3" /> : s.id}
                   </span>
-                  {s.label}
+                  {tr(s.labelKey)}
                 </button>
                 {idx < STEPS.length - 1 && <div className="h-px w-5 bg-slate-200" />}
               </div>
@@ -59,10 +61,10 @@ export function WizardWorkspace() {
           <button
             type="button"
             onClick={() => setActiveTab('canvas')}
-            className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
           >
             <LayoutGrid className="h-3.5 w-3.5" />
-            进入画布预览与微调
+            {tr('wizard.openCanvas')}
           </button>
         )}
       </div>
@@ -86,10 +88,10 @@ export function WizardWorkspace() {
             className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            上一步
+            {tr('wizard.prev')}
           </button>
           <div className="text-xs text-slate-400">
-            步骤 {wizardStep} / 5
+            {tr('wizard.stepCounter', { step: wizardStep })}
           </div>
           {wizardStep < 5 ? (
             <button
@@ -97,7 +99,7 @@ export function WizardWorkspace() {
               onClick={() => setWizardStep(Math.min(5, wizardStep + 1) as 1 | 2 | 3 | 4 | 5)}
               className="flex items-center gap-1.5 rounded-lg bg-blue-700 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
             >
-              下一步
+              {tr('wizard.next')}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           ) : (
@@ -107,7 +109,7 @@ export function WizardWorkspace() {
               className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              去画布精调
+              {tr('wizard.goCanvas')}
             </button>
           )}
         </div>

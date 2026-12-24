@@ -1,3 +1,5 @@
+import { getLocalizedTemplateMeta } from '../../engine/templates';
+import { useI18n } from '../../i18n';
 import type { TemplateManifest, ThemeDefinition } from '../../types/blueprint';
 
 interface Props {
@@ -7,6 +9,8 @@ interface Props {
 }
 
 export function TemplateWireframeSvg({ template, theme, className = '' }: Props) {
+  const { locale, tr } = useI18n();
+  const meta = getLocalizedTemplateMeta(template, locale);
   const w = template.canvas.width || 1600;
   const h = template.canvas.height || 900;
 
@@ -15,7 +19,7 @@ export function TemplateWireframeSvg({ template, theme, className = '' }: Props)
       viewBox={`0 0 ${w} ${h}`}
       className={`w-full rounded-lg border border-slate-200 ${className}`}
       style={{ backgroundColor: theme.background }}
-      aria-label={`${template.displayName} 布局缩略图`}
+      aria-label={tr('gallery.wireframeAria', { name: meta.displayName })}
     >
       {Object.values(template.slots).map((s) => {
         let fill = theme.surface;

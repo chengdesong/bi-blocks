@@ -19,6 +19,7 @@ import {
   exportDaxToMarkdown,
 } from '../../engine/dissector';
 import { harvestTemplateFromArchive, harvestTemplateFromPbip } from '../../engine/harvester';
+import { useI18n } from '../../i18n';
 import { requestAiExplainDax } from '../../services/aiClient';
 import { pickLocalDirectoryFiles, pickLocalFiles, triggerBrowserDownload } from '../../services/platform';
 import { useStudioStore } from '../../store/useStudioStore';
@@ -36,6 +37,7 @@ export function DissectWorkspace() {
     setAiSettingsOpen,
     showToast,
   } = useStudioStore();
+  const { locale, tr } = useI18n();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
@@ -61,9 +63,15 @@ export function DissectWorkspace() {
       setTplName(name.replace(/\.[^.]+$/, ''));
       setDissectReport(report);
       setSubTab('overview');
-      showToast(`已完成 ${name} 拆解（${report.stats.pageCount} 页 / ${report.stats.visualCount} 视觉）`);
+      showToast(
+        tr('dissect.toastDone', {
+          name,
+          pages: report.stats.pageCount,
+          visuals: report.stats.visualCount,
+        }),
+      );
     } catch (err) {
-      showToast(`拆解失败：${err instanceof Error ? err.message : String(err)}`);
+      showToast(tr('dissect.toastErr', { message: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -72,15 +80,15 @@ export function DissectWorkspace() {
       const bytes = new Uint8Array(await file.arrayBuffer());
       await handleArchiveBytes(file.name, bytes);
     } catch (err) {
-      showToast(`读取文件失败：${err instanceof Error ? err.message : String(err)}`);
+      showToast(tr('dissect.toastReadErr', { message: err instanceof Error ? err.message : String(err) }));
     }
   };
 
   const handlePickArchiveFile = async () => {
     try {
       const native = await pickLocalFiles({
-        title: '选择 .pbix 或 .pbit 报表文件',
-        filterName: 'Power BI 报表',
+        title: tr('dissect.pickerTitle'),
+        filterName: tr('dissect.pickerFilter'),
         extensions: ['pbix', 'pbit'],
         multiple: false,
       });
@@ -92,7 +100,7 @@ export function DissectWorkspace() {
       const f = native.files[0];
       await handleArchiveBytes(f.name, f.bytes);
     } catch (err) {
-      showToast(`打开文件对话框失败：${err instanceof Error ? err.message : String(err)}`);
+      showToast(tr('dissect.toastDialogErr', { message: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -132,7 +140,7 @@ export function DissectWorkspace() {
     setTplName(rootName);
     setDissectReport(report);
     setSubTab('overview');
-    showToast(`已完成 ${rootName}.pbip 拆解`);
+    showToast(tr('dissect.toastPbipDone', { name: rootName }));
   };
 
   const handleHarvest = async () => {
@@ -163,15 +171,15 @@ export function DissectWorkspace() {
     const aiReady = aiConfig.enabled && (aiConfig.presetId === 'ollama' || Boolean(aiConfig.apiKey.trim()));
     if (!aiReady) {
       setAiSettingsOpen(true);
-      showToast('请先配置自己的 AI API Key 以启用 DAX 白话解读');
+      showToast(tr('dissect.aiExplainNeedKey'));
       return;
     }
     setExplaining(m.name);
     try {
-      const reply = await requestAiExplainDax(aiConfig, m);
+      const reply = await requestAiExplainDax(aiConfig, m, locale);
       setExplanations((prev) => ({ ...prev, [m.name]: reply }));
     } catch (err) {
-      showToast(`解读失败：${String(err)}`);
+      showToast(tr('dissect.explainErr', { message: String(err) }));
     } finally {
       setExplaining(null);
     }
@@ -192,10 +200,10 @@ export function DissectWorkspace() {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
         <div className="flex items-center gap-2">
           <FileSearch className="h-4.5 w-4.5 text-blue-700" />
-          <span className="text-sm font-bold text-slate-900">老报表拆解体检 & 脱敏模板吸收</span>
+          <span className="text-sm font-bold text-slate-900">{tr('dissect.title')}</span>
           {dissectReport && (
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-              当前：{dissectReport.sourceName}（{dissectReport.sourceFormat.toUpperCase()}）
+              {tr('dissect.current', { name: dissectReport.sourceName, format: dissectReport.sourceFormat.toUpperCase() })}
             </span>
           )}
         </div>
@@ -233,7 +241,7 @@ export function DissectWorkspace() {
             className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <UploadCloud className="h-3.5 w-3.5 text-blue-700" />
-            导入 .pbix / .pbit
+            {tr('dissect.importArchive')}
           </button>
           <button
             type="button"
@@ -241,7 +249,7 @@ export function DissectWorkspace() {
             className="flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            导入 .pbip 文件夹
+            {tr('dissect.importPbip')}
           </button>
         </div>
       </div>
@@ -258,10 +266,8 @@ export function DissectWorkspace() {
             className="flex max-w-xl flex-col items-center rounded-2xl border-2 border-dashed border-slate-300 bg-white px-10 py-14 text-center"
           >
             <FileSearch className="h-10 w-10 text-blue-600" />
-            <h2 className="mt-3 text-base font-bold text-slate-900">拖入现有 .pbix / .pbit 文件，或点击右上角导入 .pbip 目录</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-              免开 Power BI 即可一眼看清页面布局、字段引用、表关系与全量 DAX 公式；还可一键脱敏剥离业务字段，把好看的版式吸收进个人模板库复用。
-            </p>
+            <h2 className="mt-3 text-base font-bold text-slate-900">{tr('dissect.dropTitle')}</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{tr('dissect.dropDesc')}</p>
           </div>
         </div>
       ) : (
@@ -269,10 +275,10 @@ export function DissectWorkspace() {
           <div className="flex shrink-0 gap-1 border-b border-slate-200 bg-slate-50 px-6 pt-2">
             {(
               [
-                ['overview', '概览与体检'],
-                ['model', '模型与关系'],
-                ['dax', `DAX 字典 (${dissectReport.stats.measureCount})`],
-                ['harvest', '脱敏吸收为模板'],
+                ['overview', tr('dissect.tabOverview')],
+                ['model', tr('dissect.tabModel')],
+                ['dax', tr('dissect.tabDax', { count: dissectReport.stats.measureCount })],
+                ['harvest', tr('dissect.tabHarvest')],
               ] as Array<[SubTab, string]>
             ).map(([id, label]) => (
               <button
@@ -295,11 +301,11 @@ export function DissectWorkspace() {
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                   {[
-                    ['报表页数', dissectReport.stats.pageCount],
-                    ['视觉对象', dissectReport.stats.visualCount],
-                    ['数据表', dissectReport.stats.tableCount],
-                    ['表关系', dissectReport.stats.relationshipCount],
-                    ['DAX 度量值', dissectReport.stats.measureCount],
+                    [tr('dissect.statPages'), dissectReport.stats.pageCount],
+                    [tr('dissect.statVisuals'), dissectReport.stats.visualCount],
+                    [tr('dissect.statTables'), dissectReport.stats.tableCount],
+                    [tr('dissect.statRels'), dissectReport.stats.relationshipCount],
+                    [tr('dissect.statMeasures'), dissectReport.stats.measureCount],
                   ].map(([k, v]) => (
                     <div key={String(k)} className="rounded-xl border border-slate-200 bg-white p-4">
                       <div className="text-[11px] text-slate-500">{k}</div>
@@ -312,8 +318,8 @@ export function DissectWorkspace() {
                   <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <div>
-                      <div className="font-bold">二进制 .pbix 诚实提示</div>
-                      <p className="mt-0.5">{dissectReport.guidanceMessage}</p>
+                      <div className="font-bold">{tr('dissect.pbixNoticeTitle')}</div>
+                      <p className="mt-0.5">{tr('dissect.pbixNoticeBody')}</p>
                     </div>
                   </div>
                 )}
@@ -332,7 +338,7 @@ export function DissectWorkspace() {
                       <div className="mt-2.5 space-y-1 text-[11px]">
                         {dissectReport.gateReport.findings.map((f, i) => (
                           <div key={i} className={f.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}>
-                            [{f.ruleId}] {f.file}：{f.message}
+                            [{f.ruleId}] {f.file}: {f.message}
                           </div>
                         ))}
                       </div>
@@ -341,14 +347,14 @@ export function DissectWorkspace() {
                 )}
 
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <h3 className="mb-2.5 text-xs font-bold text-slate-800">页面与视觉清单</h3>
+                  <h3 className="mb-2.5 text-xs font-bold text-slate-800">{tr('dissect.pagesHeading')}</h3>
                   <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                     {dissectReport.pages.map((p) => (
                       <div key={p.id} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs">
                         <div className="flex items-center justify-between font-semibold text-slate-800">
                           <span>{p.displayName}</span>
                           <span className="text-[11px] font-normal text-slate-500">
-                            {p.width}×{p.height} · {p.visuals.length} 个视觉
+                            {tr('dissect.pageMeta', { w: p.width, h: p.height, count: p.visuals.length })}
                           </span>
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -368,10 +374,12 @@ export function DissectWorkspace() {
             {subTab === 'model' && (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2.5">
-                  <h3 className="text-xs font-bold text-slate-800">数据表清单（{dissectReport.tables.length}）</h3>
+                  <h3 className="text-xs font-bold text-slate-800">
+                    {tr('dissect.tablesHeading', { count: dissectReport.tables.length })}
+                  </h3>
                   {dissectReport.tables.length === 0 && (
                     <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-400">
-                      未包含可读模型表结构（建议导出 .pbit 后导入）
+                      {tr('dissect.tablesEmpty')}
                     </div>
                   )}
                   {dissectReport.tables.map((t) => (
@@ -379,7 +387,7 @@ export function DissectWorkspace() {
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900">{t.name}</span>
                         <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
-                          {t.sourceKind} · {t.columns.length} 列
+                          {tr('dissect.colsMeta', { source: t.sourceKind, count: t.columns.length })}
                         </span>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1">
@@ -393,7 +401,9 @@ export function DissectWorkspace() {
                   ))}
                 </div>
                 <div className="space-y-2.5">
-                  <h3 className="text-xs font-bold text-slate-800">关系清单（{dissectReport.relationships.length}）</h3>
+                  <h3 className="text-xs font-bold text-slate-800">
+                    {tr('dissect.relsHeading', { count: dissectReport.relationships.length })}
+                  </h3>
                   {dissectReport.relationships.map((r) => (
                     <div key={r.name} className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
                       <span className="font-medium text-slate-800">{r.fromTable}[{r.fromColumn}]</span>
@@ -413,7 +423,7 @@ export function DissectWorkspace() {
                       type="text"
                       value={daxQuery}
                       onChange={(e) => setDaxQuery(e.target.value)}
-                      placeholder="搜索指标名或公式关键字…"
+                      placeholder={tr('dissect.daxSearch')}
                       className="w-60 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-500"
                     />
                     <select
@@ -421,7 +431,7 @@ export function DissectWorkspace() {
                       onChange={(e) => setDaxFolder(e.target.value)}
                       className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                     >
-                      <option value="">全部文件夹</option>
+                      <option value="">{tr('dissect.allFolders')}</option>
                       {folders.map((f) => (
                         <option key={f} value={f}>{f}</option>
                       ))}
@@ -433,14 +443,14 @@ export function DissectWorkspace() {
                       onClick={() => triggerBrowserDownload(`${dissectReport.sourceName}_DAX.md`, exportDaxToMarkdown(dissectReport), 'text/markdown')}
                       className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
-                      <Download className="h-3.5 w-3.5" /> 导出 Markdown
+                      <Download className="h-3.5 w-3.5" /> {tr('dissect.exportMd')}
                     </button>
                     <button
                       type="button"
                       onClick={() => triggerBrowserDownload(`${dissectReport.sourceName}_DAX.csv`, exportDaxToCsv(dissectReport), 'text/csv')}
                       className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
-                      <Download className="h-3.5 w-3.5" /> 导出 CSV
+                      <Download className="h-3.5 w-3.5" /> {tr('dissect.exportCsv')}
                     </button>
                   </div>
                 </div>
@@ -463,11 +473,11 @@ export function DissectWorkspace() {
                             type="button"
                             onClick={() => {
                               void navigator.clipboard?.writeText(m.expression);
-                              showToast(`已复制「${m.name}」DAX`);
+                              showToast(tr('dissect.copiedDax', { name: m.name }));
                             }}
                             className="flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-50"
                           >
-                            <Copy className="h-3 w-3" /> 复制
+                            <Copy className="h-3 w-3" /> {tr('dissect.copy')}
                           </button>
                           <button
                             type="button"
@@ -476,7 +486,7 @@ export function DissectWorkspace() {
                             className="flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100"
                           >
                             {explaining === m.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-                            AI 白话解读
+                            {tr('dissect.aiExplain')}
                           </button>
                         </div>
                       </div>
@@ -497,17 +507,14 @@ export function DissectWorkspace() {
             {subTab === 'harvest' && (
               <div className="mx-auto max-w-2xl space-y-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <h3 className="text-sm font-bold text-slate-900">一键脱敏吸收为个人可复用模板</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                    自动剥离全部业务字段引用、筛选器字面值、业务标题文案、连接串与邮箱；严格拦截非认证 HTML 视觉对象、
-                    <code>&lt;script&gt;</code>、非白名单外网 URL 及个人绝对路径。
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900">{tr('dissect.harvestTitle')}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{tr('dissect.harvestDesc')}</p>
                   <div className="mt-4 flex gap-2.5">
                     <input
                       type="text"
                       value={tplName}
                       onChange={(e) => setTplName(e.target.value)}
-                      placeholder="给这个个人模板起个名字，如：集团月报标准版"
+                      placeholder={tr('dissect.harvestPlaceholder')}
                       className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-500"
                     />
                     <button
@@ -517,7 +524,7 @@ export function DissectWorkspace() {
                       className="flex items-center gap-1.5 rounded-lg bg-blue-700 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
                     >
                       {harvesting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      执行脱敏体检并吸收
+                      {tr('dissect.harvestBtn')}
                     </button>
                   </div>
                 </div>
@@ -537,29 +544,35 @@ export function DissectWorkspace() {
                         <AlertTriangle className="h-5 w-5 text-rose-600" />
                       )}
                       {harvestResult.status === 'PASS'
-                        ? '脱敏吸收成功，已写入个人模板库'
-                        : '安全门禁拦截（BLOCKED），未写入脏模板'}
+                        ? tr('dissect.harvestPass')
+                        : tr('dissect.harvestBlocked')}
                     </div>
 
                     <div className="mt-3 grid grid-cols-3 gap-2 text-[11px] text-slate-600">
-                      <div className="rounded bg-white px-2.5 py-1.5">剥离字段引用：{harvestResult.strippedStats.fieldBindingsStripped}</div>
-                      <div className="rounded bg-white px-2.5 py-1.5">剥离筛选器：{harvestResult.strippedStats.filtersStripped}</div>
-                      <div className="rounded bg-white px-2.5 py-1.5">清理文案节点：{harvestResult.strippedStats.textLiteralsStripped}</div>
+                      <div className="rounded bg-white px-2.5 py-1.5">
+                        {tr('dissect.strippedFields', { count: harvestResult.strippedStats.fieldBindingsStripped })}
+                      </div>
+                      <div className="rounded bg-white px-2.5 py-1.5">
+                        {tr('dissect.strippedFilters', { count: harvestResult.strippedStats.filtersStripped })}
+                      </div>
+                      <div className="rounded bg-white px-2.5 py-1.5">
+                        {tr('dissect.strippedTexts', { count: harvestResult.strippedStats.textLiteralsStripped })}
+                      </div>
                     </div>
 
                     {harvestResult.violations.length > 0 && (
                       <div className="mt-3 space-y-1 text-rose-700">
                         {harvestResult.violations.map((v, i) => (
-                          <div key={i}>• [{v.code}] {v.location}：{v.detail}</div>
+                          <div key={i}>• [{v.code}] {v.location}: {v.detail}</div>
                         ))}
                       </div>
                     )}
 
                     {harvestResult.degradedVisuals.length > 0 && (
                       <div className="mt-3 space-y-1 text-amber-800">
-                        <div className="font-semibold">已降级兼容的非内置视觉：</div>
+                        <div className="font-semibold">{tr('dissect.degradedHeading')}</div>
                         {harvestResult.degradedVisuals.map((d, i) => (
-                          <div key={i}>• {d.page}：{d.originalType} → {d.mappedTo}（{d.reason}）</div>
+                          <div key={i}>• {d.page}: {d.originalType} → {d.mappedTo} ({d.reason})</div>
                         ))}
                       </div>
                     )}
@@ -570,7 +583,7 @@ export function DissectWorkspace() {
                         onClick={() => startNewWithTemplate(harvestResult.template!.id)}
                         className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
-                        立即用此模板新建看板
+                        {tr('dissect.useHarvested')}
                       </button>
                     )}
                   </div>

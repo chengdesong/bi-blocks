@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import { CheckCircle2, Loader2, Send, Settings, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Send, Settings, ShieldCheck, Sparkles } from 'lucide-react';
+import { useI18n, type I18nKey } from '../../i18n';
 import { requestAiBlueprintEdit } from '../../services/aiClient';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { AiPatchProposal } from '../../types/ai';
 
-const QUICK_PROMPTS = [
-  '把配色改成财报墨绿风格',
-  '把当前页主图切换成柱状图',
-  '新增一页预算偏差诊断页',
-  '隐藏右上角第三个切片器',
-];
+const QUICK_PROMPT_KEYS: I18nKey[] = ['copilot.q1', 'copilot.q2', 'copilot.q3', 'copilot.q4'];
 
 export function AiCopilotDrawer() {
   const {
@@ -21,6 +17,7 @@ export function AiCopilotDrawer() {
     applyPatchOps,
     showToast,
   } = useStudioStore();
+  const { locale, tr } = useI18n();
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -36,7 +33,7 @@ export function AiCopilotDrawer() {
     setError(null);
     setProposal(null);
     try {
-      const res = await requestAiBlueprintEdit(aiConfig, blueprint, cleaningPlan, text, userTemplates);
+      const res = await requestAiBlueprintEdit(aiConfig, blueprint, cleaningPlan, text, userTemplates, locale);
       setProposal(res);
       setInput('');
     } catch (err) {
@@ -63,17 +60,15 @@ export function AiCopilotDrawer() {
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
           <Sparkles className="h-6 w-6" />
         </div>
-        <div className="text-sm font-bold text-slate-900">AI 副驾驶未开启</div>
-        <p className="text-xs leading-relaxed text-slate-500">
-          当前运行在 <strong>零 AI 本地模式</strong>，不影响任何功能。填入自己的 DeepSeek / 千问 / Kimi / Ollama 等 API Key 后，即可用自然语言一键改图改配色。
-        </p>
+        <div className="text-sm font-bold text-slate-900">{tr('copilot.offTitle')}</div>
+        <p className="text-xs leading-relaxed text-slate-500">{tr('copilot.offDesc')}</p>
         <button
           type="button"
           onClick={() => setAiSettingsOpen(true)}
           className="mt-1 flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
         >
           <Settings className="h-3.5 w-3.5" />
-          前往配置 API Key
+          {tr('copilot.offCta')}
         </button>
       </div>
     );
@@ -83,28 +78,31 @@ export function AiCopilotDrawer() {
     <div className="flex h-full flex-col p-4">
       <div className="mb-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] text-emerald-800">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-        仅发送脱敏表结构元数据，绝不上传原始行数据
+        {tr('copilot.privacy')}
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1.5">
-        {QUICK_PROMPTS.map((q) => (
-          <button
-            key={q}
-            type="button"
-            onClick={() => void handleSend(q)}
-            disabled={loading}
-            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-          >
-            {q}
-          </button>
-        ))}
+        {QUICK_PROMPT_KEYS.map((key) => {
+          const q = tr(key);
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => void handleSend(q)}
+              disabled={loading}
+              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              {q}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto">
         {loading && (
           <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-            正在生成经过安全校验的蓝图变更…
+            {tr('copilot.thinking')}
           </div>
         )}
         {error && (
@@ -125,7 +123,7 @@ export function AiCopilotDrawer() {
             </div>
             {proposal.validationErrors && proposal.validationErrors.length > 0 ? (
               <div className="rounded bg-rose-50 p-2 text-[11px] text-rose-700">
-                安全拦截：{proposal.validationErrors.join('；')}
+                {tr('copilot.blocked', { errors: proposal.validationErrors.join('; ') })}
               </div>
             ) : (
               <button
@@ -134,7 +132,7 @@ export function AiCopilotDrawer() {
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                确认应用到画布（支持撤销）
+                {tr('copilot.apply')}
               </button>
             )}
           </div>
@@ -149,7 +147,7 @@ export function AiCopilotDrawer() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') void handleSend();
           }}
-          placeholder="输入指令，如：改成墨绿主题…"
+          placeholder={tr('copilot.placeholder')}
           className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500"
         />
         <button

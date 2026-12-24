@@ -31,18 +31,18 @@ pub struct ProxyResponse {
 fn validate_safe_rel_path(rel: &str) -> Result<PathBuf, String> {
     let p = Path::new(rel);
     if p.is_absolute() {
-        return Err(format!("禁止绝对路径写入: {}", rel));
+        return Err(format!("Absolute path write is forbidden: {}", rel));
     }
     let mut clean = PathBuf::new();
     for comp in p.components() {
         match comp {
             Component::Normal(c) => clean.push(c),
             Component::CurDir => {}
-            _ => return Err(format!("非法相对路径: {}", rel)),
+            _ => return Err(format!("Invalid relative path: {}", rel)),
         }
     }
     if clean.as_os_str().is_empty() {
-        return Err("相对路径不能为空".to_string());
+        return Err("Relative path cannot be empty".to_string());
     }
     Ok(clean)
 }
@@ -68,12 +68,12 @@ async fn pick_output_directory(app: tauri::AppHandle) -> Result<Option<String>, 
     });
     let picked = rx
         .await
-        .map_err(|_| "目录选择对话框被中断".to_string())?;
+        .map_err(|_| "Folder selection dialog was interrupted".to_string())?;
     match picked {
         Some(fp) => {
             let path = fp
                 .into_path()
-                .map_err(|e| format!("无法解析所选目录路径: {}", e))?;
+                .map_err(|e| format!("Failed to resolve selected directory path: {}", e))?;
             Ok(Some(path.to_string_lossy().to_string()))
         }
         None => Ok(None),
@@ -99,7 +99,7 @@ fn write_pbip_directory(
         base_root.join(&safe_name)
     };
     if !target_root.exists() {
-        fs::create_dir_all(&target_root).map_err(|e| format!("无法创建目标目录: {}", e))?;
+        fs::create_dir_all(&target_root).map_err(|e| format!("Failed to create target directory: {}", e))?;
     }
 
     let mut pbip_path: Option<String> = None;
@@ -107,15 +107,15 @@ fn write_pbip_directory(
         let rel = validate_safe_rel_path(&entry.path)?;
         let full = target_root.join(&rel);
         if let Some(parent) = full.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("创建子目录失败: {}", e))?;
+            fs::create_dir_all(parent).map_err(|e| format!("Failed to create subdirectory: {}", e))?;
         }
         if entry.is_base64 {
             let bytes = BASE64
                 .decode(entry.content.as_bytes())
-                .map_err(|e| format!("Base64 解码失败: {}", e))?;
-            fs::write(&full, bytes).map_err(|e| format!("写入二进制文件失败: {}", e))?;
+                .map_err(|e| format!("Base64 decode failed: {}", e))?;
+            fs::write(&full, bytes).map_err(|e| format!("Failed to write binary file: {}", e))?;
         } else {
-            fs::write(&full, entry.content.as_bytes()).map_err(|e| format!("写入文件失败: {}", e))?;
+            fs::write(&full, entry.content.as_bytes()).map_err(|e| format!("Failed to write file: {}", e))?;
         }
         if entry.path.ends_with(".pbip") && rel.components().count() == 1 {
             pbip_path = Some(full.to_string_lossy().to_string());
@@ -129,7 +129,7 @@ fn write_pbip_directory(
 fn open_in_default_app(app: tauri::AppHandle, path: String) -> Result<(), String> {
     app.opener()
         .open_path(path, None::<&str>)
-        .map_err(|e| format!("无法唤起默认应用: {}", e))
+        .map_err(|e| format!("Failed to open path in default app: {}", e))
 }
 
 #[tauri::command]
@@ -140,13 +140,13 @@ async fn proxy_ai_request(
     body: String,
 ) -> Result<ProxyResponse, String> {
     if !(url.starts_with("https://") || url.starts_with("http://localhost") || url.starts_with("http://127.0.0.1")) {
-        return Err("仅允许 HTTPS 模型接口或本机 Ollama（localhost / 127.0.0.1）".to_string());
+        return Err("Only HTTPS endpoints or local Ollama (localhost / 127.0.0.1) are allowed".to_string());
     }
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
         .build()
-        .map_err(|e| format!("HTTP 客户端初始化失败: {}", e))?;
+        .map_err(|e| format!("Failed to initialize HTTP client: {}", e))?;
 
     let mut req = match method.to_uppercase().as_str() {
         "GET" => client.get(&url),
@@ -156,22 +156,22 @@ async fn proxy_ai_request(
         req = req.header(&k, &v);
     }
 
-    let resp = req.send().await.map_err(|e| format!("请求模型接口失败: {}", e))?;
+    let resp = req.send().await.map_err(|e| format!("AI endpoint request failed: {}", e))?;
     let status = resp.status().as_u16();
-    let text = resp.text().await.map_err(|e| format!("读取响应失败: {}", e))?;
+    let text = resp.text().await.map_err(|e| format!("Failed to read response body: {}", e))?;
     Ok(ProxyResponse { status, text })
 }
 
 fn read_dir_recursive(root: &Path, current: &Path, out: &mut Vec<FileEntry>) -> Result<(), String> {
-    for item in fs::read_dir(current).map_err(|e| format!("读取目录失败: {}", e))? {
-        let entry = item.map_err(|e| format!("读取目录项失败: {}", e))?;
+    for item in fs::read_dir(current).map_err(|e| format!("Failed to read directory: {}", e))? {
+        let entry = item.map_err(|e| format!("Failed to read directory entry: {}", e))?;
         let path = entry.path();
         if path.is_dir() {
             read_dir_recursive(root, &path, out)?;
         } else if path.is_file() {
             let rel = path
                 .strip_prefix(root)
-                .map_err(|e| format!("路径计算失败: {}", e))?
+                .map_err(|e| format!("Failed to compute relative path: {}", e))?
                 .to_string_lossy()
                 .replace('\\', "/");
             let low = rel.to_lowercase();
@@ -183,14 +183,14 @@ fn read_dir_recursive(root: &Path, current: &Path, out: &mut Vec<FileEntry>) -> 
                 || low.ends_with(".platform")
                 || low.ends_with(".svg");
             if is_text {
-                let text = fs::read_to_string(&path).map_err(|e| format!("读取文本失败: {}", e))?;
+                let text = fs::read_to_string(&path).map_err(|e| format!("Failed to read text file: {}", e))?;
                 out.push(FileEntry {
                     path: rel,
                     content: text,
                     is_base64: false,
                 });
             } else {
-                let bytes = fs::read(&path).map_err(|e| format!("读取文件失败: {}", e))?;
+                let bytes = fs::read(&path).map_err(|e| format!("Failed to read file: {}", e))?;
                 if bytes.len() <= 3 * 1024 * 1024 {
                     out.push(FileEntry {
                         path: rel,
@@ -212,13 +212,13 @@ async fn pick_and_read_dir_files(app: tauri::AppHandle) -> Result<Option<DirRead
     });
     let picked = rx
         .await
-        .map_err(|_| "目录选择对话框被中断".to_string())?;
+        .map_err(|_| "Folder selection dialog was interrupted".to_string())?;
     let Some(fp) = picked else {
         return Ok(None);
     };
     let root_path = fp
         .into_path()
-        .map_err(|e| format!("无法解析所选目录路径: {}", e))?;
+        .map_err(|e| format!("Failed to resolve selected directory path: {}", e))?;
     tokio::task::spawn_blocking(move || {
         let dir_name = root_path
             .file_name()
@@ -229,7 +229,7 @@ async fn pick_and_read_dir_files(app: tauri::AppHandle) -> Result<Option<DirRead
         Ok(Some(DirReadResult { dir_name, entries }))
     })
     .await
-    .map_err(|e| format!("后台读取目录失败: {}", e))?
+    .map_err(|e| format!("Background directory read failed: {}", e))?
 }
 
 #[tauri::command]
@@ -251,13 +251,13 @@ async fn pick_files_with_bytes(
         builder.pick_files(move |files| {
             let _ = tx.send(files);
         });
-        match rx.await.map_err(|_| "文件选择对话框被中断".to_string())? {
+        match rx.await.map_err(|_| "File selection dialog was interrupted".to_string())? {
             Some(list) => {
                 let mut out = Vec::with_capacity(list.len());
                 for fp in list {
                     out.push(
                         fp.into_path()
-                            .map_err(|e| format!("无法解析所选文件路径: {}", e))?,
+                            .map_err(|e| format!("Failed to resolve selected file path: {}", e))?,
                     );
                 }
                 Some(out)
@@ -269,10 +269,10 @@ async fn pick_files_with_bytes(
         builder.pick_file(move |file| {
             let _ = tx.send(file);
         });
-        match rx.await.map_err(|_| "文件选择对话框被中断".to_string())? {
+        match rx.await.map_err(|_| "File selection dialog was interrupted".to_string())? {
             Some(fp) => Some(vec![fp
                 .into_path()
-                .map_err(|e| format!("无法解析所选文件路径: {}", e))?]),
+                .map_err(|e| format!("Failed to resolve selected file path: {}", e))?]),
             None => None,
         }
     };
@@ -290,12 +290,12 @@ async fn pick_files_with_bytes(
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_else(|| "file".to_string());
             let meta = fs::metadata(&path)
-                .map_err(|e| format!("读取文件信息失败（{}）: {}", file_name, e))?;
+                .map_err(|e| format!("Failed to inspect file metadata ({}): {}", file_name, e))?;
             if meta.len() > MAX_BYTES {
-                return Err(format!("文件「{}」超过 100MB 上限，请拆分后导入", file_name));
+                return Err(format!("File '{}' exceeds the 100MB limit; please split it before importing", file_name));
             }
             let bytes =
-                fs::read(&path).map_err(|e| format!("读取文件失败（{}）: {}", file_name, e))?;
+                fs::read(&path).map_err(|e| format!("Failed to read file ({}): {}", file_name, e))?;
             out.push(FileEntry {
                 path: file_name,
                 content: BASE64.encode(&bytes),
@@ -305,7 +305,7 @@ async fn pick_files_with_bytes(
         Ok(out)
     })
     .await
-    .map_err(|e| format!("后台读取文件失败: {}", e))??;
+    .map_err(|e| format!("Background file read failed: {}", e))??;
 
     Ok(Some(entries))
 }
@@ -315,12 +315,12 @@ fn load_user_templates_file(app: tauri::AppHandle) -> Result<String, String> {
     let dir = app
         .path()
         .app_data_dir()
-        .map_err(|e| format!("无法获取应用数据目录: {}", e))?;
+        .map_err(|e| format!("Failed to resolve app data directory: {}", e))?;
     let path = dir.join("templates.json");
     if !path.exists() {
         return Ok("[]".to_string());
     }
-    fs::read_to_string(path).map_err(|e| format!("读取模板库失败: {}", e))
+    fs::read_to_string(path).map_err(|e| format!("Failed to read template library: {}", e))
 }
 
 #[tauri::command]
@@ -328,10 +328,10 @@ fn save_user_templates_file(app: tauri::AppHandle, content: String) -> Result<()
     let dir = app
         .path()
         .app_data_dir()
-        .map_err(|e| format!("无法获取应用数据目录: {}", e))?;
-    fs::create_dir_all(&dir).map_err(|e| format!("创建数据目录失败: {}", e))?;
+        .map_err(|e| format!("Failed to resolve app data directory: {}", e))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app data directory: {}", e))?;
     fs::write(dir.join("templates.json"), content.as_bytes())
-        .map_err(|e| format!("保存模板库失败: {}", e))
+        .map_err(|e| format!("Failed to save template library: {}", e))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

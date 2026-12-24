@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, Loader2, Shield, X, AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Info, Loader2, Shield, X } from 'lucide-react';
+import { useI18n, type I18nKey } from '../../i18n';
 import { AI_PROVIDER_PRESETS, testAiConnection } from '../../services/aiClient';
+import { isTauriRuntime } from '../../services/platform';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { AiConfig } from '../../types/ai';
 
 export function AiSettingsModal() {
   const { aiSettingsOpen, setAiSettingsOpen, aiConfig, setAiConfig, showToast } = useStudioStore();
+  const { locale, tr } = useI18n();
   const [draft, setDraft] = useState<AiConfig>(aiConfig);
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -28,7 +31,7 @@ export function AiSettingsModal() {
   const handleTest = async () => {
     setTesting(true);
     setTestResult(null);
-    const res = await testAiConnection(draft);
+    const res = await testAiConnection(draft, locale);
     setTestResult({ ok: res.ok, message: res.message });
     setTesting(false);
   };
@@ -36,18 +39,19 @@ export function AiSettingsModal() {
   const handleSave = () => {
     setAiConfig(draft);
     setAiSettingsOpen(false);
-    showToast(draft.enabled ? 'AI 模型配置已保存（仅存本机）' : '已切换回纯本地零 AI 模式');
+    showToast(draft.enabled ? tr('aiModal.toastSavedOn') : tr('aiModal.toastSavedOff'));
   };
 
-  const currentPreset = AI_PROVIDER_PRESETS.find((p) => p.id === draft.presetId);
+  const presetLabelKey = (id: AiConfig['presetId']) => `aiPreset.${id}.label` as I18nKey;
+  const presetHintKey = (id: AiConfig['presetId']) => `aiPreset.${id}.hint` as I18nKey;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]">
       <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">自定义 AI 模型与 API 配置（BYOK）</h2>
-            <p className="mt-0.5 text-xs text-slate-500">不配也能 100% 离线使用全部核心功能；配置后解锁智能规划、自然语言改图与 DAX 解读</p>
+            <h2 className="text-base font-bold text-slate-900">{tr('aiModal.title')}</h2>
+            <p className="mt-0.5 text-xs text-slate-500">{tr('aiModal.subtitle')}</p>
           </div>
           <button
             type="button"
@@ -59,10 +63,17 @@ export function AiSettingsModal() {
         </div>
 
         <div className="space-y-4 px-6 py-5">
+          {!isTauriRuntime() && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span>{tr('aiModal.webCorsNotice')}</span>
+            </div>
+          )}
+
           <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
             <div>
-              <div className="text-sm font-semibold text-slate-800">启用 AI 副驾驶</div>
-              <div className="text-xs text-slate-500">API Key 仅保存在本机浏览器/客户端，绝不经过第三方中转服务器</div>
+              <div className="text-sm font-semibold text-slate-800">{tr('aiModal.enableTitle')}</div>
+              <div className="text-xs text-slate-500">{tr('aiModal.enableDesc')}</div>
             </div>
             <label className="relative inline-flex cursor-pointer items-center">
               <input
@@ -76,7 +87,7 @@ export function AiSettingsModal() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">快捷选择模型服务商</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">{tr('aiModal.providerLabel')}</label>
             <div className="grid grid-cols-4 gap-2">
               {AI_PROVIDER_PRESETS.map((p) => (
                 <button
@@ -89,16 +100,16 @@ export function AiSettingsModal() {
                       : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                   }`}
                 >
-                  {p.label.split(' ')[0]}
+                  {tr(presetLabelKey(p.id))}
                 </button>
               ))}
             </div>
-            {currentPreset && <p className="mt-1.5 text-[11px] text-slate-400">{currentPreset.hint}</p>}
+            <p className="mt-1.5 text-[11px] text-slate-400">{tr(presetHintKey(draft.presetId))}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">接口地址（Base URL）</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">{tr('aiModal.baseUrlLabel')}</label>
               <input
                 type="text"
                 value={draft.baseUrl}
@@ -108,7 +119,7 @@ export function AiSettingsModal() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">模型名称（Model）</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">{tr('aiModal.modelLabel')}</label>
               <input
                 type="text"
                 value={draft.model}
@@ -121,14 +132,15 @@ export function AiSettingsModal() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              API Key {draft.presetId === 'ollama' ? '（本地 Ollama 留空即可）' : ''}
+              {tr('aiModal.apiKeyLabel')}
+              {draft.presetId === 'ollama' ? tr('aiModal.apiKeyOptionalOllama') : ''}
             </label>
             <div className="relative">
               <input
                 type={showKey ? 'text' : 'password'}
                 value={draft.apiKey}
                 onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })}
-                placeholder={draft.presetId === 'ollama' ? '无需填写' : 'sk-...'}
+                placeholder={draft.presetId === 'ollama' ? tr('aiModal.apiKeyPlaceholderOllama') : 'sk-...'}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 pr-10 text-xs outline-none focus:border-blue-500"
               />
               <button
@@ -144,8 +156,9 @@ export function AiSettingsModal() {
           <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-[11px] leading-relaxed text-emerald-800">
             <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              <strong>隐私承诺：</strong>发起 AI 请求时，程序仅发送脱敏后的表名、列名、数据类型、基数或您选中的 DAX 公式，
-              <strong>绝不会上传任何 Excel 原始业务明细行数据</strong>。
+              <strong>{tr('aiModal.privacyTitle')}</strong>
+              {tr('aiModal.privacyBody')}
+              <strong>{tr('aiModal.privacyStrong')}</strong>
             </span>
           </div>
 
@@ -169,7 +182,7 @@ export function AiSettingsModal() {
             className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {testing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            测试连通性
+            {tr('aiModal.testConnection')}
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -177,14 +190,14 @@ export function AiSettingsModal() {
               onClick={() => setAiSettingsOpen(false)}
               className="rounded-lg px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
             >
-              取消
+              {tr('aiModal.cancel')}
             </button>
             <button
               type="button"
               onClick={handleSave}
               className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
             >
-              保存配置
+              {tr('aiModal.save')}
             </button>
           </div>
         </div>

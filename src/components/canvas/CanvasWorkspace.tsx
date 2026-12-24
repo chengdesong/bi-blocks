@@ -10,7 +10,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { listAllTemplates } from '../../engine/templates';
+import { getLocalizedTemplateMeta, listAllTemplates } from '../../engine/templates';
+import { useI18n } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
 import { AiCopilotDrawer } from '../ai/AiCopilotDrawer';
 import { LiveCanvas } from './LiveCanvas';
@@ -31,14 +32,15 @@ export function CanvasWorkspace() {
     setActiveTab,
     setWizardStep,
   } = useStudioStore();
+  const { locale, tr } = useI18n();
 
   const [addMenuOpen, setAddMenuOpen] = useState(false);
 
   if (!blueprint) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-        <div className="text-base font-bold text-slate-800">还没有可预览的看板</div>
-        <p className="text-xs text-slate-500">请先前往「新建看板」拖入 Excel/CSV，或点击一键载入内置演示数据。</p>
+        <div className="text-base font-bold text-slate-800">{tr('canvas.emptyTitle')}</div>
+        <p className="text-xs text-slate-500">{tr('canvas.emptyDesc')}</p>
         <button
           type="button"
           onClick={() => {
@@ -47,7 +49,7 @@ export function CanvasWorkspace() {
           }}
           className="rounded-xl bg-blue-700 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
         >
-          前往新建看板
+          {tr('canvas.emptyCta')}
         </button>
       </div>
     );
@@ -70,7 +72,7 @@ export function CanvasWorkspace() {
                 <div
                   key={p.id}
                   onClick={() => setSelectedPageIndex(idx)}
-                  className={`group flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                  className={`group flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition ${
                     active
                       ? 'border-blue-600 bg-blue-50 text-blue-800'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
@@ -86,7 +88,7 @@ export function CanvasWorkspace() {
                           movePage(idx, -1);
                         }}
                         className="hover:text-slate-700"
-                        title="左移"
+                        title={tr('canvas.moveLeft')}
                       >
                         <ChevronLeft className="h-3 w-3" />
                       </button>
@@ -97,7 +99,7 @@ export function CanvasWorkspace() {
                           movePage(idx, 1);
                         }}
                         className="hover:text-slate-700"
-                        title="右移"
+                        title={tr('canvas.moveRight')}
                       >
                         <ChevronRight className="h-3 w-3" />
                       </button>
@@ -108,7 +110,7 @@ export function CanvasWorkspace() {
                           togglePageHidden(idx);
                         }}
                         className="hover:text-slate-700"
-                        title={p.hidden ? '取消隐藏' : '设为隐藏页'}
+                        title={p.hidden ? tr('canvas.unhidePage') : tr('canvas.hidePage')}
                       >
                         {p.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                       </button>
@@ -120,7 +122,7 @@ export function CanvasWorkspace() {
                             removePageAt(idx);
                           }}
                           className="hover:text-rose-600"
-                          title="删除页面"
+                          title={tr('canvas.deletePage')}
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -135,26 +137,31 @@ export function CanvasWorkspace() {
               <button
                 type="button"
                 onClick={() => setAddMenuOpen(!addMenuOpen)}
-                className="flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700"
+                className="flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-slate-600 hover:border-blue-400 hover:text-blue-700"
               >
-                <Plus className="h-3.5 w-3.5" /> 加一页
+                <Plus className="h-3.5 w-3.5" /> {tr('canvas.addPage')}
               </button>
               {addMenuOpen && (
-                <div className="absolute bottom-10 left-0 z-30 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  {listAllTemplates(userTemplates).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        addPageFromTemplate(t.id);
-                        setAddMenuOpen(false);
-                      }}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                    >
-                      <span className="truncate">{t.displayName}</span>
-                      <span className="text-[10px] text-slate-400">{t.source === 'builtin' ? '内置' : '个人'}</span>
-                    </button>
-                  ))}
+                <div className="absolute bottom-10 left-0 z-30 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                  {listAllTemplates(userTemplates).map((t) => {
+                    const meta = getLocalizedTemplateMeta(t, locale);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          addPageFromTemplate(t.id, meta.displayName);
+                          setAddMenuOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        <span className="truncate">{meta.displayName}</span>
+                        <span className="shrink-0 text-[10px] text-slate-400">
+                          {t.source === 'builtin' ? tr('canvas.tagBuiltin') : tr('canvas.tagUser')}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -169,7 +176,7 @@ export function CanvasWorkspace() {
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
           >
             <Download className="h-3.5 w-3.5" />
-            去导出 .pbip
+            {tr('canvas.exportCta')}
           </button>
         </div>
       </div>
@@ -188,7 +195,7 @@ export function CanvasWorkspace() {
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              属性微调
+              {tr('canvas.tabInspector')}
             </button>
             <button
               type="button"
@@ -200,7 +207,7 @@ export function CanvasWorkspace() {
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              AI 副驾驶
+              {tr('canvas.tabAi')}
             </button>
           </div>
           <div className="min-h-0 flex-1">

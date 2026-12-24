@@ -8,6 +8,7 @@ import { StatusBar } from './components/layout/StatusBar';
 import { TopBar } from './components/layout/TopBar';
 import { TemplateGallery } from './components/templates/TemplateGallery';
 import { WizardWorkspace } from './components/wizard/WizardWorkspace';
+import { t, useI18n } from './i18n';
 import { useStudioStore } from './store/useStudioStore';
 
 class AppErrorBoundary extends Component<
@@ -25,10 +26,11 @@ class AppErrorBoundary extends Component<
 
   render() {
     if (this.state.hasError) {
+      const locale = useStudioStore.getState().locale;
       return (
         <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-[#F6F8FB] p-8 text-center">
           <AlertCircle className="h-10 w-10 text-rose-600" />
-          <div className="text-base font-bold text-slate-900">界面渲染出现异常</div>
+          <div className="text-base font-bold text-slate-900">{t(locale, 'app.errorTitle')}</div>
           <p className="max-w-lg rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 font-mono text-xs text-rose-800">
             {this.state.message}
           </p>
@@ -37,7 +39,7 @@ class AppErrorBoundary extends Component<
             onClick={() => this.setState({ hasError: false, message: '' })}
             className="rounded-xl bg-blue-700 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
           >
-            重试恢复
+            {t(locale, 'app.errorRetry')}
           </button>
         </div>
       );
@@ -48,6 +50,7 @@ class AppErrorBoundary extends Component<
 
 export default function App() {
   const { activeTab, toastMessage, initPersistentState } = useStudioStore();
+  const { tr, locale } = useI18n();
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,11 +59,11 @@ export default function App() {
 
   useEffect(() => {
     const onError = (e: ErrorEvent) => {
-      setRuntimeError(e.message || String(e.error || '未知脚本错误'));
+      setRuntimeError(e.message || String(e.error || t(locale, 'app.unknownScriptError')));
     };
     const onRejection = (e: PromiseRejectionEvent) => {
       const reason = e.reason;
-      setRuntimeError(reason instanceof Error ? reason.message : String(reason || '未知异步错误'));
+      setRuntimeError(reason instanceof Error ? reason.message : String(reason || t(locale, 'app.unknownAsyncError')));
     };
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
@@ -68,7 +71,7 @@ export default function App() {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
     };
-  }, []);
+  }, [locale]);
 
   return (
     <AppErrorBoundary>
@@ -81,12 +84,12 @@ export default function App() {
             className="flex shrink-0 items-center gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800"
           >
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-            <span className="min-w-0 flex-1 truncate">运行异常：{runtimeError}</span>
+            <span className="min-w-0 flex-1 truncate">{tr('app.runtimeErrorPrefix', { message: runtimeError })}</span>
             <button
               type="button"
               onClick={() => setRuntimeError(null)}
               className="rounded p-0.5 text-rose-500 hover:bg-rose-100"
-              title="关闭"
+              title={tr('app.close')}
             >
               <X className="h-3.5 w-3.5" />
             </button>

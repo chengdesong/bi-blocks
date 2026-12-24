@@ -1,5 +1,6 @@
-import { Database, GitMerge, Sparkles, CheckSquare, Square } from 'lucide-react';
+import { CheckSquare, Database, GitMerge, Sparkles, Square } from 'lucide-react';
 import { DAX_RECIPE_GROUPS } from '../../engine/daxRecipes';
+import { useI18n } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
 
 export function ModelMeasuresStep() {
@@ -12,9 +13,10 @@ export function ModelMeasuresStep() {
     toggleMeasureEnabled,
     rebuildBlueprintFromWizard,
   } = useStudioStore();
+  const { locale, tr } = useI18n();
 
   if (!cleaningPlan) {
-    return <div className="p-8 text-center text-sm text-slate-500">请先完成数据导入与体检。</div>;
+    return <div className="p-8 text-center text-sm text-slate-500">{tr('model.empty')}</div>;
   }
 
   return (
@@ -25,7 +27,7 @@ export function ModelMeasuresStep() {
           <div className="mb-3 flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
               <Database className="h-4 w-4 text-blue-700" />
-              数据表角色与星型模型
+              {tr('model.tablesTitle')}
             </h3>
             <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600">
               <input
@@ -37,7 +39,7 @@ export function ModelMeasuresStep() {
                 }}
                 className="rounded border-slate-300 text-blue-700"
               />
-              自动抽取共形维度
+              {tr('model.conformedDims')}
             </label>
           </div>
 
@@ -47,7 +49,7 @@ export function ModelMeasuresStep() {
                 <div>
                   <div className="text-xs font-semibold text-slate-800">{t.name}</div>
                   <div className="text-[11px] text-slate-400">
-                    原表：{t.sheetName} · {t.columns.length} 列 · {t.rowCount} 行
+                    {tr('model.sourceSheet', { sheet: t.sheetName, cols: t.columns.length, rows: t.rowCount })}
                   </div>
                 </div>
                 <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px]">
@@ -61,7 +63,7 @@ export function ModelMeasuresStep() {
                       t.roleHint === 'fact' ? 'bg-blue-700 text-white' : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    事实表
+                    {tr('model.roleFact')}
                   </button>
                   <button
                     type="button"
@@ -73,7 +75,7 @@ export function ModelMeasuresStep() {
                       t.roleHint === 'dim' ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    维度表
+                    {tr('model.roleDim')}
                   </button>
                 </div>
               </div>
@@ -84,11 +86,11 @@ export function ModelMeasuresStep() {
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-900">
             <GitMerge className="h-4 w-4 text-emerald-600" />
-            自动建立单向 1:* 关系（{blueprint?.model.relationships.length ?? 0} 条）
+            {tr('model.relsTitle', { count: blueprint?.model.relationships.length ?? 0 })}
           </h3>
           <div className="space-y-2">
             {(blueprint?.model.relationships ?? []).length === 0 && (
-              <div className="text-xs text-slate-400">当前为单表独立模型，导入多张表或含日期列时自动连线。</div>
+              <div className="text-xs text-slate-400">{tr('model.relsEmpty')}</div>
             )}
             {(blueprint?.model.relationships ?? []).map((r) => (
               <div key={r.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[11px]">
@@ -112,10 +114,10 @@ export function ModelMeasuresStep() {
         <div className="mb-3 flex items-center justify-between">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
             <Sparkles className="h-4 w-4 text-indigo-600" />
-            自动匹配的 7 组财务 / 经营 DAX 配方
+            {tr('model.measuresTitle')}
           </h3>
           <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-            已启用 {blueprint?.measures.filter((m) => m.enabled).length ?? 0} 个度量值
+            {tr('model.measuresEnabled', { count: blueprint?.measures.filter((m) => m.enabled).length ?? 0 })}
           </span>
         </div>
 
@@ -125,9 +127,13 @@ export function ModelMeasuresStep() {
             if (list.length === 0) return null;
             return (
               <div key={grp.id} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800">{grp.label}</span>
-                  <span className="text-[10px] text-slate-400">{grp.desc}</span>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    {locale === 'zh' ? grp.label : grp.labelEn}
+                  </span>
+                  <span className="truncate text-[10px] text-slate-400">
+                    {locale === 'zh' ? grp.desc : grp.descEn}
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {list.map((m) => (
@@ -149,7 +155,7 @@ export function ModelMeasuresStep() {
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{m.name}</div>
                         <div className="truncate text-[10px] text-slate-400">
-                          {m.recipe === 'raw_dax' ? '自定义表达式（需 Desktop 求值）' : `配方：${m.recipe}`}
+                          {m.recipe === 'raw_dax' ? tr('model.rawDaxHint') : tr('model.recipeLabel', { recipe: m.recipe })}
                         </div>
                       </div>
                     </button>

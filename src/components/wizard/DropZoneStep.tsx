@@ -11,11 +11,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import { pickLocalFiles } from '../../services/platform';
 import { useStudioStore } from '../../store/useStudioStore';
 
 export function DropZoneStep() {
   const { ingestFiles, loadDemoProject, lastError, clearLastError, showToast } = useStudioStore();
+  const { tr } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -41,7 +43,7 @@ export function DropZoneStep() {
       }
       ingestFiles(loaded);
     } catch (err) {
-      const msg = `读取所选文件失败：${err instanceof Error ? err.message : String(err)}`;
+      const msg = tr('drop.readErr', { message: err instanceof Error ? err.message : String(err) });
       setLocalError(msg);
       showToast(msg);
     } finally {
@@ -55,7 +57,7 @@ export function DropZoneStep() {
     clearLastError();
     try {
       const native = await pickLocalFiles({
-        title: '选择 Excel 或 CSV 数据文件',
+        title: tr('drop.pickerTitle'),
         filterName: 'Excel / CSV',
         extensions: ['xlsx', 'xls', 'csv'],
         multiple: true,
@@ -72,7 +74,7 @@ export function DropZoneStep() {
         setLoading(false);
       }
     } catch (err) {
-      const msg = `打开文件对话框失败：${err instanceof Error ? err.message : String(err)}`;
+      const msg = tr('drop.dialogErr', { message: err instanceof Error ? err.message : String(err) });
       setLocalError(msg);
       showToast(msg);
       setLoading(false);
@@ -86,7 +88,7 @@ export function DropZoneStep() {
     try {
       loadDemoProject();
     } catch (err) {
-      const msg = `载入演示数据失败：${err instanceof Error ? err.message : String(err)}`;
+      const msg = tr('drop.demoErr', { message: err instanceof Error ? err.message : String(err) });
       setLocalError(msg);
       showToast(msg);
     }
@@ -97,13 +99,13 @@ export function DropZoneStep() {
       <div className="text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
           <Layers className="h-3.5 w-3.5" />
-          脏 Excel → 星型建模 → DAX 配方 → 一键导出 .pbip
+          {tr('drop.badge')}
         </span>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-          像拼积木一样，3 分钟做好高颜值 Power BI 看板
+          {tr('drop.title')}
         </h1>
         <p className="mt-1.5 text-sm text-slate-500">
-          支持同时拖入多个 Excel（.xlsx / .xls）或 CSV（自动识别 UTF-8 / GB18030），全程本地计算不上传
+          {tr('drop.subtitle')}
         </p>
       </div>
 
@@ -118,7 +120,7 @@ export function DropZoneStep() {
             type="button"
             onClick={dismissError}
             className="rounded p-0.5 text-rose-500 hover:bg-rose-100"
-            title="关闭提示"
+            title={tr('drop.dismissErr')}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -162,10 +164,10 @@ export function DropZoneStep() {
           {loading ? <Loader2 className="h-7 w-7 animate-spin" /> : <UploadCloud className="h-7 w-7" />}
         </div>
         <div className="mt-4 text-base font-semibold text-slate-900">
-          {loading ? '正在解析数据并执行 7 类脏数据体检…' : '拖拽 Excel / CSV 文件到这里，或点击选择文件'}
+          {loading ? tr('drop.parsing') : tr('drop.dropPrompt')}
         </div>
         <p className="mt-1.5 text-xs text-slate-500">
-          自动读取多 Sheet 工作表，并体检表头偏移、合并单元格、横排月份宽表、合计行、脏数值等 7 类常见问题
+          {tr('drop.dropHint')}
         </p>
 
         <button
@@ -178,18 +180,18 @@ export function DropZoneStep() {
           className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
         >
           <FolderOpen className="h-3.5 w-3.5" />
-          选择 Excel / CSV 文件
+          {tr('drop.chooseBtn')}
         </button>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-500">
           <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1">
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> 支持多文件联合建模
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> {tr('drop.pillMulti')}
           </span>
           <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" /> 自动生成 7 组财务 DAX
+            <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" /> {tr('drop.pillDax')}
           </span>
           <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> 100% 离线隐私安全
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> {tr('drop.pillOffline')}
           </span>
         </div>
       </div>
@@ -198,10 +200,10 @@ export function DropZoneStep() {
         <div>
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <Zap className="h-4 w-4 text-amber-500" />
-            第一次体验？先试试内置演示数据
+            {tr('drop.demoTitle')}
           </div>
           <p className="mt-0.5 text-xs text-slate-600">
-            内置「星河零售 2025 财务经营」多 Sheet 工作簿，故意包含 7 类典型脏数据，10 秒走完清洗 → 实时预览 → 导出全流程
+            {tr('drop.demoDesc')}
           </p>
         </div>
         <button
@@ -213,7 +215,7 @@ export function DropZoneStep() {
           }}
           className="shrink-0 rounded-xl bg-blue-700 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-50"
         >
-          一键载入演示数据
+          {tr('drop.demoBtn')}
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
+import { AlertCircle, Wifi } from 'lucide-react';
 import {
   HTML_CONTENT_SECURE_GUID,
   type CleanedTableData,
@@ -9,8 +10,8 @@ import {
   type ThemeDefinition,
 } from '../../types/blueprint';
 import { evaluateSlotData, type ActiveFilters } from '../../engine/previewEvaluator';
+import { useI18n } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
-import { AlertCircle, Wifi } from 'lucide-react';
 
 interface Props {
   slotDef: TemplateSlotDef;
@@ -94,6 +95,7 @@ export function VisualCardRenderer({
   onSelect,
 }: Props) {
   const { toggleFilterValue, setSelectedPageIndex } = useStudioStore();
+  const { tr } = useI18n();
   const vtype = slotCfg.visualType ?? slotDef.visualType;
   const payload = evaluateSlotData(slotDef, slotCfg, blueprint, cleanedTables, filters);
 
@@ -118,7 +120,7 @@ export function VisualCardRenderer({
         style={{ backgroundColor: slotDef.slot === 'title_banner' ? theme.primary : 'transparent', color: slotDef.slot === 'title_banner' ? '#FFFFFF' : theme.textPrimary }}
       >
         <div className="truncate font-bold" style={{ fontSize: slotDef.slot === 'title_banner' ? 32 : 24 }}>
-          {slotCfg.title ?? slotDef.defaultTitle ?? '报表标题'}
+          {slotCfg.title ?? slotDef.defaultTitle ?? tr('visual.defaultTitle')}
         </div>
         {slotCfg.subtitle && (
           <div className="mt-1 truncate text-sm" style={{ color: slotDef.slot === 'title_banner' ? 'rgba(255,255,255,0.8)' : theme.textMuted }}>
@@ -144,7 +146,7 @@ export function VisualCardRenderer({
         className={`flex h-full w-full cursor-pointer items-center justify-center rounded-xl text-sm font-semibold text-white transition ${ringCls}`}
         style={{ backgroundColor: theme.primary }}
       >
-        {slotCfg.label ?? slotCfg.title ?? '导航按钮'}
+        {slotCfg.label ?? slotCfg.title ?? tr('visual.defaultButton')}
       </button>
     );
   }
@@ -218,7 +220,7 @@ export function VisualCardRenderer({
           className="w-full rounded-md border bg-transparent px-2 py-1 text-xs outline-none"
           style={{ borderColor: theme.border, color: theme.textPrimary }}
         >
-          <option value="">全部</option>
+          <option value="">{tr('visual.allOption')}</option>
           {options.map((opt) => (
             <option key={opt} value={opt}>
               {opt}
@@ -242,11 +244,11 @@ export function VisualCardRenderer({
       >
         <div className="flex items-center justify-between">
           <span className="truncate text-sm font-semibold" style={{ color: theme.textMuted }}>
-            {slotCfg.title ?? slotCfg.measure ?? 'KPI 指标'}
+            {slotCfg.title ?? slotCfg.measure ?? tr('visual.defaultKpi')}
           </span>
           {kpi?.unsupportedRawDax && (
             <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-              <AlertCircle className="h-3 w-3" /> Desktop求值
+              <AlertCircle className="h-3 w-3" /> {tr('visual.desktopEval')}
             </span>
           )}
         </div>
@@ -274,7 +276,7 @@ export function VisualCardRenderer({
         style={cardBaseStyle}
       >
         <div className="mb-1 text-sm font-bold" style={{ color: theme.textPrimary }}>
-          {slotCfg.title ?? '分析图表'}
+          {slotCfg.title ?? tr('visual.defaultChart')}
         </div>
         <div className="min-h-0 flex-1">
           <EChartBox
@@ -299,7 +301,7 @@ export function VisualCardRenderer({
         style={cardBaseStyle}
       >
         <div className="mb-2 text-sm font-bold" style={{ color: theme.textPrimary }}>
-          {slotCfg.title ?? '数据表格'}
+          {slotCfg.title ?? tr('visual.defaultTable')}
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full border-collapse text-left text-xs">
@@ -362,7 +364,7 @@ export function VisualCardRenderer({
         )}
         {payload.kind === 'html_variance' && payload.varianceInfo && (
           <div className="flex h-full flex-col justify-center gap-3">
-            <div className="text-sm font-bold">{slotCfg.title ?? '重点偏差速览'}</div>
+            <div className="text-sm font-bold">{slotCfg.title ?? tr('visual.varianceTitle')}</div>
             <div
               className="text-4xl font-bold"
               style={{
@@ -373,22 +375,22 @@ export function VisualCardRenderer({
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-lg p-2.5" style={{ backgroundColor: theme.background }}>
-                <div style={{ color: theme.textMuted }}>实际</div>
+                <div style={{ color: theme.textMuted }}>{tr('visual.actual')}</div>
                 <div className="mt-0.5 font-bold">{payload.varianceInfo.actual.formatted}</div>
               </div>
               <div className="rounded-lg p-2.5" style={{ backgroundColor: theme.background }}>
-                <div style={{ color: theme.textMuted }}>预算 / 目标</div>
+                <div style={{ color: theme.textMuted }}>{tr('visual.budget')}</div>
                 <div className="mt-0.5 font-bold">{payload.varianceInfo.budget.formatted}</div>
               </div>
             </div>
             <div className="text-xs" style={{ color: theme.textMuted }}>
-              偏差率：<strong style={{ color: theme.textPrimary }}>{payload.varianceInfo.pct.formatted}</strong>
+              {tr('visual.variancePct')} <strong style={{ color: theme.textPrimary }}>{payload.varianceInfo.pct.formatted}</strong>
             </div>
           </div>
         )}
         {payload.kind === 'html_ranking' && (
           <div className="flex h-full flex-col overflow-hidden">
-            <div className="mb-2.5 text-sm font-bold">{slotCfg.title ?? '多视角结构排行'}</div>
+            <div className="mb-2.5 text-sm font-bold">{slotCfg.title ?? tr('visual.rankingTitle')}</div>
             <div className="flex-1 space-y-2.5 overflow-auto pr-1">
               {(payload.htmlItems ?? []).map((item, idx) => (
                 <div key={item.label} className="flex items-center gap-3 text-xs">
@@ -421,7 +423,7 @@ export function VisualCardRenderer({
       className={`flex h-full w-full cursor-pointer items-center justify-center rounded-xl border border-dashed text-xs text-slate-400 transition ${ringCls}`}
       style={cardBaseStyle}
     >
-      {slotCfg.title ?? '占位积木'}
+      {slotCfg.title ?? tr('visual.placeholder')}
     </div>
   );
 }

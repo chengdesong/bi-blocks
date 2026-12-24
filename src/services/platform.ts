@@ -75,14 +75,14 @@ export async function openPathInDefaultApp(targetPath: string): Promise<{ ok: bo
   if (!isTauriRuntime()) {
     return {
       ok: false,
-      message: '当前为浏览器预览环境，请解压下载的 .pbip.zip 后双击其中的 .pbip 文件用 Power BI Desktop 打开。',
+      message: 'You are in Web Playground mode. Unzip the downloaded .pbip.zip and double-click the .pbip file to open it in Power BI Desktop.',
     };
   }
   try {
     await tauriInvoke('open_in_default_app', { path: targetPath });
-    return { ok: true, message: '已尝试唤起系统默认应用打开工程。' };
+    return { ok: true, message: 'Attempted to open the project in the default system app.' };
   } catch (err) {
-    return { ok: false, message: `打开失败：${String(err)}` };
+    return { ok: false, message: `Failed to open: ${String(err)}` };
   }
 }
 

@@ -1,6 +1,7 @@
 import { Check, Wifi } from 'lucide-react';
-import { listAllTemplates } from '../../engine/templates';
-import { BUILTIN_THEMES, getThemeById } from '../../engine/themes';
+import { getLocalizedTemplateMeta, listAllTemplates } from '../../engine/templates';
+import { BUILTIN_THEMES, getLocalizedThemeMeta, getThemeById } from '../../engine/themes';
+import { useI18n } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
 import { TemplateWireframeSvg } from '../templates/TemplateWireframeSvg';
 
@@ -13,9 +14,11 @@ export function TemplateThemeStep() {
     userTemplates,
     rebuildBlueprintFromWizard,
   } = useStudioStore();
+  const { locale, tr } = useI18n();
 
   const allTemplates = listAllTemplates(userTemplates);
   const activeTheme = getThemeById(selectedThemeId);
+  const activeThemeMeta = getLocalizedThemeMeta(activeTheme, locale);
 
   const toggleTemplate = (id: string) => {
     const next = selectedTemplateIds.includes(id)
@@ -31,12 +34,13 @@ export function TemplateThemeStep() {
       {/* 6 commercial themes */}
       <section>
         <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">1. 选择商业配色主题（6 套原创通用色板）</h3>
-          <span className="text-xs text-slate-500">当前：{activeTheme.name}</span>
+          <h3 className="text-sm font-bold text-slate-900">{tr('tplStep.themeHeading')}</h3>
+          <span className="text-xs text-slate-500">{tr('tplStep.themeCurrent', { name: activeThemeMeta.name })}</span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {BUILTIN_THEMES.map((t) => {
             const active = t.id === selectedThemeId;
+            const meta = getLocalizedThemeMeta(t, locale);
             return (
               <button
                 key={t.id}
@@ -52,10 +56,10 @@ export function TemplateThemeStep() {
                   ))}
                 </div>
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-900">{t.name}</span>
+                  <span className="text-xs font-semibold text-slate-900">{meta.name}</span>
                   {active && <Check className="h-3.5 w-3.5 text-blue-700" />}
                 </div>
-                <div className="mt-0.5 truncate text-[10px] text-slate-400">{t.subtitle}</div>
+                <div className="mt-0.5 truncate text-[10px] text-slate-400">{meta.subtitle}</div>
               </button>
             );
           })}
@@ -65,12 +69,13 @@ export function TemplateThemeStep() {
       {/* Template selection */}
       <section>
         <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">2. 勾选报告页面母版（可多选组合）</h3>
-          <span className="text-xs text-slate-500">已选 {selectedTemplateIds.length} 页</span>
+          <h3 className="text-sm font-bold text-slate-900">{tr('tplStep.tplHeading')}</h3>
+          <span className="text-xs text-slate-500">{tr('tplStep.tplSelected', { count: selectedTemplateIds.length })}</span>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {allTemplates.map((tpl) => {
             const selected = selectedTemplateIds.includes(tpl.id);
+            const meta = getLocalizedTemplateMeta(tpl, locale);
             return (
               <button
                 key={tpl.id}
@@ -91,17 +96,17 @@ export function TemplateThemeStep() {
                   )}
                   {tpl.requiresOnlineVisualFirstLoad && (
                     <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-amber-100/95 px-2 py-0.5 text-[10px] font-medium text-amber-800">
-                      <Wifi className="h-3 w-3" /> 首次打开需联网加载 HTML 视觉
+                      <Wifi className="h-3 w-3" /> {tr('tplStep.onlineBadge')}
                     </span>
                   )}
                 </div>
                 <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900">{tpl.displayName}</span>
+                  <span className="text-xs font-bold text-slate-900">{meta.displayName}</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                    {tpl.source === 'builtin' ? '内置' : '个人吸收'}
+                    {tpl.source === 'builtin' ? tr('tplStep.sourceBuiltin') : tr('tplStep.sourceHarvested')}
                   </span>
                 </div>
-                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-500">{tpl.description}</p>
+                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-500">{meta.description}</p>
               </button>
             );
           })}

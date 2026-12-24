@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, ShieldAlert, Table2 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import { useStudioStore } from '../../store/useStudioStore';
 
 export function DirtyAuditStep() {
@@ -9,9 +10,10 @@ export function DirtyAuditStep() {
     setActiveTableId,
     toggleIssueEnabled,
   } = useStudioStore();
+  const { tr } = useI18n();
 
   if (!cleaningPlan || cleaningPlan.tables.length === 0) {
-    return <div className="p-8 text-center text-sm text-slate-500">请先在第一步导入 Excel / CSV 或载入演示数据。</div>;
+    return <div className="p-8 text-center text-sm text-slate-500">{tr('audit.empty')}</div>;
   }
 
   const activeTable = cleaningPlan.tables.find((t) => t.id === activeTableId) ?? cleaningPlan.tables[0];
@@ -37,17 +39,17 @@ export function DirtyAuditStep() {
                 <Table2 className="h-3.5 w-3.5" />
                 <span>{t.sheetName}</span>
                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                  {t.issues.length} 项体检
+                  {tr('audit.issueCount', { count: t.issues.length })}
                 </span>
               </button>
             );
           })}
         </div>
         <div className="text-xs text-slate-500">
-          编码：<strong className="text-slate-700">{activeTable.encoding}</strong>｜清洗后{' '}
-          <strong className="text-blue-700">{cleaned?.cleanedRowCount ?? 0}</strong> 行
-          {cleaned && cleaned.removedSubtotalCount > 0 ? `（已剔除 ${cleaned.removedSubtotalCount} 行汇总）` : ''}
-          {cleaned && cleaned.deduplicatedCount > 0 ? `（已去重 ${cleaned.deduplicatedCount} 行主键）` : ''}
+          {tr('audit.encoding')} <strong className="text-slate-700">{activeTable.encoding}</strong> · {tr('audit.cleanedRows')}{' '}
+          <strong className="text-blue-700">{cleaned?.cleanedRowCount ?? 0}</strong> {tr('audit.rowsUnit')}
+          {cleaned && cleaned.removedSubtotalCount > 0 ? tr('audit.removedSubtotals', { count: cleaned.removedSubtotalCount }) : ''}
+          {cleaned && cleaned.deduplicatedCount > 0 ? tr('audit.dedupedRows', { count: cleaned.deduplicatedCount }) : ''}
         </div>
       </div>
 
@@ -56,7 +58,7 @@ export function DirtyAuditStep() {
         {activeTable.issues.length === 0 && (
           <div className="col-span-full flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            该工作表结构非常整洁，未发现需要修复的脏数据问题。
+            {tr('audit.allClean')}
           </div>
         )}
         {activeTable.issues.map((issue) => {
@@ -90,7 +92,7 @@ export function DirtyAuditStep() {
                 </div>
                 <span className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${badgeCls}`}>
                   <Icon className="h-3 w-3" />
-                  {isCrit ? '关键' : isWarn ? '建议' : '提示'}
+                  {isCrit ? tr('audit.sevCritical') : isWarn ? tr('audit.sevWarning') : tr('audit.sevInfo')}
                 </span>
               </div>
               <p className="pl-6 text-[11px] leading-relaxed text-slate-600">{issue.description}</p>
@@ -107,8 +109,8 @@ export function DirtyAuditStep() {
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-              <span className="text-xs font-semibold text-slate-700">清洗前原始样本（前 10 行）</span>
-              <span className="text-[11px] text-slate-400">{cleaned.originalRowCount} 行原始</span>
+              <span className="text-xs font-semibold text-slate-700">{tr('audit.beforeTitle')}</span>
+              <span className="text-[11px] text-slate-400">{tr('audit.rawRows', { count: cleaned.originalRowCount })}</span>
             </div>
             <div className="max-h-72 overflow-auto">
               <table className="w-full border-collapse text-left text-[11px]">
@@ -130,8 +132,8 @@ export function DirtyAuditStep() {
 
           <div className="overflow-hidden rounded-xl border border-emerald-200 bg-white">
             <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/70 px-4 py-2.5">
-              <span className="text-xs font-semibold text-emerald-900">清洗后预览（与导出 Power Query M 同语义）</span>
-              <span className="text-[11px] text-emerald-700">{cleaned.cleanedRowCount} 行有效</span>
+              <span className="text-xs font-semibold text-emerald-900">{tr('audit.afterTitle')}</span>
+              <span className="text-[11px] text-emerald-700">{tr('audit.validRows', { count: cleaned.cleanedRowCount })}</span>
             </div>
             <div className="max-h-72 overflow-auto">
               <table className="w-full border-collapse text-left text-[11px]">

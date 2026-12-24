@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { AiConfig, BlueprintPatchOp } from '../types/ai';
 import type {
+  AppLocale,
   CleanedTableData,
   CleaningPlan,
   DataExportMode,
@@ -11,16 +12,18 @@ import type {
   TemplateManifest,
 } from '../types/blueprint';
 import type { DissectReport } from '../types/dissector';
-import { createDemoRawSheets, DEMO_PROJECT_NAME } from '../engine/demoData';
+import { createDemoRawSheets, DEMO_PROJECT_NAME, DEMO_PROJECT_NAME_EN, getDemoMeta } from '../engine/demoData';
 import type { ActiveFilters } from '../engine/previewEvaluator';
 import { applyCleaningStepsToRows, buildHeuristicBlueprint, profileRawSheets, profileUploadedFiles } from '../engine/profiler';
 import { resolveTemplate } from '../engine/templates';
+import { detectInitialLocale, persistLocale, t } from '../i18n';
 import { validateAndApplyBlueprintPatch } from '../services/aiClient';
 import { loadAiConfig, loadUserTemplates, saveAiConfig, saveUserTemplates } from '../services/platform';
 
 export type StudioTab = 'wizard' | 'canvas' | 'dissector' | 'templates';
 
 interface StudioState {
+  locale: AppLocale;
   activeTab: StudioTab;
   wizardStep: 1 | 2 | 3 | 4 | 5;
   projectName: string;
@@ -56,6 +59,7 @@ interface StudioState {
   lastError: string | null;
 
   // Actions
+  setLocale: (locale: AppLocale) => void;
   setActiveTab: (tab: StudioTab) => void;
   setWizardStep: (step: 1 | 2 | 3 | 4 | 5) => void;
   setRightDrawerMode: (mode: 'inspector' | 'ai' | null) => void;
@@ -133,10 +137,16 @@ function buildCleanedMap(
   return map;
 }
 
+const initialLocale = detectInitialLocale();
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = initialLocale === 'zh' ? 'zh-CN' : 'en';
+}
+
 export const useStudioStore = create<StudioState>((set, get) => ({
+  locale: initialLocale,
   activeTab: 'wizard',
   wizardStep: 1,
-  projectName: DEMO_PROJECT_NAME,
+  projectName: getDemoMeta(initialLocale).projectName,
   selectedThemeId: 'ocean_slate',
   selectedTemplateIds: ['executive_overview', 'variance_diagnosis', 'china_multiview'],
   dataMode: 'inline_embedded',
@@ -164,6 +174,18 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   toastMessage: null,
   lastError: null,
 
+  setLocale: (locale) => {
+    persistLocale(locale);
+    const { blueprint, cleaningPlan, projectName } = get();
+    const isDefaultDemoName =
+      !blueprint &&
+      !cleaningPlan &&
+      (projectName === DEMO_PROJECT_NAME || projectName === DEMO_PROJECT_NAME_EN);
+    set({
+      locale,
+      ...(isDefaultDemoName ? { projectName: getDemoMeta(locale).projectName } : {}),
+    });
+  },
   setActiveTab: (tab) => set({ activeTab: tab }),
   setWizardStep: (step) => set({ wizardStep: step }),
   setRightDrawerMode: (mode) => set({ rightDrawerMode: mode }),
@@ -183,11 +205,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   loadDemoProject: () => {
+    const locale = get().locale;
+    const demoMeta = getDemoMeta(locale);
+    const culture = locale === 'zh' ? 'zh-CN' : 'en-US';
     set({ lastError: null });
     try {
-      const { plan, rawTables } = profileRawSheets(createDemoRawSheets(), 'demo');
+      const { plan, rawTables } = profileRawSheets(createDemoRawSheets(locale), 'demo');
       if (plan.tables.length === 0) {
-        const msg = '内置演示数据初始化失败：未生成任何工作表';
+        const msg = t(locale, 'store.demoInitErr');
         set({ lastError: msg });
         get().showToast(msg);
         return;
@@ -195,14 +220,15 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const cleanedTables = buildCleanedMap(plan, rawTables);
       const { selectedTemplateIds, selectedThemeId, dataMode, extractConformedDims } = get();
       const bp = buildHeuristicBlueprint(plan, cleanedTables, {
-        projectName: DEMO_PROJECT_NAME,
+        projectName: demoMeta.projectName,
         templateIds: selectedTemplateIds,
         themeId: selectedThemeId,
         dataMode,
         extractConformedDims,
+        culture,
       });
       set({
-        projectName: DEMO_PROJECT_NAME,
+        projectName: demoMeta.projectName,
         cleaningPlan: plan,
         rawTables,
         cleanedTables,
@@ -216,32 +242,37 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         wizardStep: 2,
         lastError: null,
       });
-      get().showToast('已载入内置「星河零售」演示数据（含 7 类典型脏数据）');
+      get().showToast(t(locale, 'store.demoLoaded'));
     } catch (err) {
-      const msg = `载入演示数据失败：${err instanceof Error ? err.message : String(err)}`;
+      const msg = t(locale, 'store.demoLoadErr', {
+        message: err instanceof Error ? err.message : String(err),
+      });
       set({ lastError: msg });
       get().showToast(msg);
     }
   },
 
   ingestFiles: (files) => {
+    const locale = get().locale;
+    const culture = locale === 'zh' ? 'zh-CN' : 'en-US';
     set({ lastError: null });
     try {
       const { plan, rawTables } = profileUploadedFiles(files, 'local_files');
       if (plan.tables.length === 0) {
-        const msg = '未检测到有效数据工作表，请检查 Excel/CSV 文件格式（需至少含 2 行内容）。';
+        const msg = t(locale, 'store.noValidSheets');
         set({ lastError: msg });
         get().showToast(msg);
         return;
       }
       const cleanedTables = buildCleanedMap(plan, rawTables);
-      const baseName = files[0].name.replace(/\.[^.]+$/, '') || '经营分析看板';
+      const baseName = files[0].name.replace(/\.[^.]+$/, '') || t(locale, 'store.defaultProjectName');
       const bp = buildHeuristicBlueprint(plan, cleanedTables, {
         projectName: baseName,
         templateIds: get().selectedTemplateIds,
         themeId: get().selectedThemeId,
         dataMode: get().dataMode,
         extractConformedDims: get().extractConformedDims,
+        culture,
       });
       set({
         projectName: baseName,
@@ -258,9 +289,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         wizardStep: 2,
         lastError: null,
       });
-      get().showToast(`已解析 ${plan.tables.length} 张数据表并完成 7 类脏数据体检`);
+      get().showToast(t(locale, 'store.filesParsed', { count: plan.tables.length }));
     } catch (err) {
-      const msg = `解析文件失败：${err instanceof Error ? err.message : String(err)}`;
+      const msg = t(locale, 'store.fileParseErr', {
+        message: err instanceof Error ? err.message : String(err),
+      });
       set({ lastError: msg });
       get().showToast(msg);
     }
@@ -366,7 +399,16 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   rebuildBlueprintFromWizard: () => {
-    const { cleaningPlan, cleanedTables, projectName, selectedTemplateIds, selectedThemeId, dataMode, extractConformedDims } = get();
+    const {
+      locale,
+      cleaningPlan,
+      cleanedTables,
+      projectName,
+      selectedTemplateIds,
+      selectedThemeId,
+      dataMode,
+      extractConformedDims,
+    } = get();
     if (!cleaningPlan) return;
     const bp = buildHeuristicBlueprint(cleaningPlan, cleanedTables, {
       projectName,
@@ -374,6 +416,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       themeId: selectedThemeId,
       dataMode,
       extractConformedDims,
+      culture: locale === 'zh' ? 'zh-CN' : 'en-US',
     });
     set({ blueprint: bp, selectedPageIndex: 0, selectedSlotKey: null, activeFilters: {}, undoStack: [], redoStack: [] });
   },
@@ -487,12 +530,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   applyPatchOps: (ops) => {
-    const { blueprint, userTemplates } = get();
-    if (!blueprint) return { ok: false, message: '尚未生成蓝图' };
-    const res = validateAndApplyBlueprintPatch(blueprint, ops, userTemplates);
-    if (!res.ok) return { ok: false, message: res.errors.join('；') };
+    const { locale, blueprint, userTemplates } = get();
+    if (!blueprint) return { ok: false, message: t(locale, 'store.noBlueprint') };
+    const res = validateAndApplyBlueprintPatch(blueprint, ops, userTemplates, locale);
+    if (!res.ok) return { ok: false, message: res.errors.join('; ') };
     get().updateBlueprintWithUndo(() => res.next);
-    return { ok: true, message: `已应用：${res.summary.join('，')}` };
+    return { ok: true, message: t(locale, 'store.appliedOps', { summary: res.summary.join(', ') }) };
   },
 
   undo: () => {
@@ -520,28 +563,28 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setDissectReport: (report) => set({ dissectReport: report }),
 
   addUserTemplate: (tpl) => {
-    const next = [tpl, ...get().userTemplates.filter((t) => t.id !== tpl.id)];
+    const next = [tpl, ...get().userTemplates.filter((tItem) => tItem.id !== tpl.id)];
     set({ userTemplates: next });
     void saveUserTemplates(next);
-    get().showToast(`已保存到个人模板库：${tpl.displayName}`);
+    get().showToast(t(get().locale, 'store.tplSaved', { name: tpl.displayName }));
   },
 
   renameUserTemplate: (id, displayName) => {
-    const next = get().userTemplates.map((t) => (t.id === id ? { ...t, displayName } : t));
+    const next = get().userTemplates.map((tItem) => (tItem.id === id ? { ...tItem, displayName } : tItem));
     set({ userTemplates: next });
     void saveUserTemplates(next);
   },
 
   deleteUserTemplate: (id) => {
-    const next = get().userTemplates.filter((t) => t.id !== id);
+    const next = get().userTemplates.filter((tItem) => tItem.id !== id);
     set({ userTemplates: next });
     void saveUserTemplates(next);
-    get().showToast('已从个人模板库删除');
+    get().showToast(t(get().locale, 'store.tplDeleted'));
   },
 
   startNewWithTemplate: (templateId) => {
     set({ selectedTemplateIds: [templateId], activeTab: 'wizard', wizardStep: get().cleaningPlan ? 4 : 1 });
-    get().showToast('已选中模板，请继续配置数据与导出');
+    get().showToast(t(get().locale, 'store.tplSelected'));
   },
 
   setAiConfig: (cfg) => {

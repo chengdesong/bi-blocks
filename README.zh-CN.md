@@ -1,8 +1,8 @@
 # BI Blocks（报表积木）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![CI](https://github.com/ryangucheng2022-sudo/bi-blocks/actions/workflows/ci.yml/badge.svg)](https://github.com/ryangucheng2022-sudo/bi-blocks/actions/workflows/ci.yml)
-[![Web Playground](https://img.shields.io/badge/在线体验-Web%20Playground-0F766E)](https://ryangucheng2022-sudo.github.io/bi-blocks/?lang=zh)
+[![CI](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml/badge.svg)](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml)
+[![Web Playground](https://img.shields.io/badge/在线体验-Web%20Playground-0F766E)](https://chengdesong.github.io/bi-blocks/?lang=zh)
 [![Platforms](https://img.shields.io/badge/平台-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web%20%7C%20CLI-4338CA)](#快速上手)
 [![Version](https://img.shields.io/badge/Version-2.0.0-059669)](#路线图)
 
@@ -14,7 +14,7 @@
 
 ---
 
-### [立即在线体验 Web Playground →](https://ryangucheng2022-sudo.github.io/bi-blocks/?lang=zh)
+### [立即在线体验 Web Playground →](https://chengdesong.github.io/bi-blocks/?lang=zh)
 **零安装、100% 浏览器本地计算、免登录、无后端、数据绝不上传服务器。**
 
 ---
@@ -43,10 +43,10 @@
 ## 快速上手
 
 ### 1. 在线 Web Playground（10 秒体验）
-打开 **[https://ryangucheng2022-sudo.github.io/bi-blocks/?lang=zh](https://ryangucheng2022-sudo.github.io/bi-blocks/?lang=zh)**，点击加载内置演示样本（包含表头偏移、纵向合并、横排期间宽表、合计行、脏数值等全部问题），体验 16:9 切片器联动预览并一键导出 `.pbip` ZIP。
+打开 **[https://chengdesong.github.io/bi-blocks/?lang=zh](https://chengdesong.github.io/bi-blocks/?lang=zh)**，点击加载内置演示样本（包含表头偏移、纵向合并、横排期间宽表、合计行、脏数值等全部问题），体验 16:9 切片器联动预览并一键导出 `.pbip` ZIP。
 
 ### 2. 桌面客户端（macOS / Windows / Linux）
-前往 [GitHub Releases](https://github.com/ryangucheng2022-sudo/bi-blocks/releases) 下载：
+前往 [GitHub Releases](https://github.com/chengdesong/bi-blocks/releases) 下载：
 - **Windows**：`.msi` / NSIS `.exe`
 - **macOS（Apple Silicon & Intel 通用包）**：`.dmg`
 - **Linux**：`.AppImage` / `.deb`
@@ -60,7 +60,7 @@
 需要 Node 20+：
 
 ```bash
-git clone https://github.com/ryangucheng2022-sudo/bi-blocks.git
+git clone https://github.com/chengdesong/bi-blocks.git
 cd bi-blocks
 npm install && npm run build:cli
 

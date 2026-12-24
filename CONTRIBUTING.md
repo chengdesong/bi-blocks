@@ -12,7 +12,7 @@ Thank you for contributing to **BI Blocks**! Every bug report, feature idea, tem
 ## Local Setup
 
 ```bash
-git clone https://github.com/ryangucheng2022-sudo/bi-blocks.git
+git clone https://github.com/chengdesong/bi-blocks.git
 cd bi-blocks
 npm install
 ```

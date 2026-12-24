@@ -1,8 +1,8 @@
 # BI Blocks
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![CI](https://github.com/ryangucheng2022-sudo/bi-blocks/actions/workflows/ci.yml/badge.svg)](https://github.com/ryangucheng2022-sudo/bi-blocks/actions/workflows/ci.yml)
-[![Web Playground](https://img.shields.io/badge/Web%20Playground-Live%20Demo-0F766E)](https://ryangucheng2022-sudo.github.io/bi-blocks/)
+[![CI](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml/badge.svg)](https://github.com/chengdesong/bi-blocks/actions/workflows/ci.yml)
+[![Web Playground](https://img.shields.io/badge/Web%20Playground-Live%20Demo-0F766E)](https://chengdesong.github.io/bi-blocks/)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web%20%7C%20CLI-4338CA)](#quickstart)
 [![Version](https://img.shields.io/badge/Version-2.0.0-059669)](#roadmap)
 
@@ -14,7 +14,7 @@ Drop messy Excel/CSV spreadsheets in → auto-detect and fix 7 real-world dirty-
 
 ---
 
-### [Try the Live Web Playground →](https://ryangucheng2022-sudo.github.io/bi-blocks/)
+### [Try the Live Web Playground →](https://chengdesong.github.io/bi-blocks/)
 **Zero install. 100% client-side. No sign-in, no backend, no data ever leaves your browser.**
 
 ---
@@ -43,10 +43,10 @@ One pure TypeScript engine (`src/engine/`, zero DOM dependencies) powers every s
 ## Quickstart
 
 ### 1. Web Playground (10-Second Trial)
-Open **[https://ryangucheng2022-sudo.github.io/bi-blocks/](https://ryangucheng2022-sudo.github.io/bi-blocks/)**, click **Load Sample Data** (*Northstar Retail* — an intentionally dirty multi-sheet financial workbook), inspect the 7 auto-detected fixes, interact with live 16:9 slicers & charts, and download the compiled `.pbip` ZIP.
+Open **[https://chengdesong.github.io/bi-blocks/](https://chengdesong.github.io/bi-blocks/)**, click **Load Sample Data** (*Northstar Retail* — an intentionally dirty multi-sheet financial workbook), inspect the 7 auto-detected fixes, interact with live 16:9 slicers & charts, and download the compiled `.pbip` ZIP.
 
 ### 2. Desktop App (macOS / Windows / Linux)
-Download installers from [GitHub Releases](https://github.com/ryangucheng2022-sudo/bi-blocks/releases):
+Download installers from [GitHub Releases](https://github.com/chengdesong/bi-blocks/releases):
 - **Windows**: `.msi` / NSIS `.exe`
 - **macOS (Apple Silicon & Intel Universal)**: `.dmg`
 - **Linux**: `.AppImage` / `.deb`
@@ -60,7 +60,7 @@ Download installers from [GitHub Releases](https://github.com/ryangucheng2022-su
 Build and run locally with Node 20+:
 
 ```bash
-git clone https://github.com/ryangucheng2022-sudo/bi-blocks.git
+git clone https://github.com/chengdesong/bi-blocks.git
 cd bi-blocks
 npm install && npm run build:cli
 

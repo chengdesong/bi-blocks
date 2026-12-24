@@ -13,7 +13,7 @@ BI Blocks is designed so your spreadsheet data stays on your machine:
 If you discover a security vulnerability (for example, script injection in HTML/SVG template harvesting, path leakage, or unsafe credential handling):
 
 1. **Please do not open a public GitHub issue** with exploit details or sensitive samples.
-2. Report privately via [GitHub Security Advisories](https://github.com/ryangucheng2022-sudo/bi-blocks/security/advisories/new).
+2. Report privately via [GitHub Security Advisories](https://github.com/chengdesong/bi-blocks/security/advisories/new).
 3. Include a minimal sanitized reproduction (no real business data or credentials), the affected version/commit, and the expected vs actual behavior.
 
 ## Supported Versions

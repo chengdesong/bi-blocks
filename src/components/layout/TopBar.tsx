@@ -10,7 +10,7 @@ const NAV_ITEMS: Array<{ id: StudioTab; labelKey: I18nKey; icon: typeof Wand2 }>
   { id: 'templates', labelKey: 'nav.templates', icon: Blocks },
 ];
 
-const GITHUB_REPO_URL = 'https://github.com/ryangucheng2022-sudo/bi-blocks';
+const GITHUB_REPO_URL = 'https://github.com/chengdesong/bi-blocks';
 
 export function TopBar() {
   const {

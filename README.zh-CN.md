@@ -112,6 +112,26 @@ node dist-cli/bi-blocks.mjs dissect ./SalesBI --format md --out ./report-docs.md
 
 ---
 
+## 配套工具：Power BI 开源套件
+
+BI Blocks 与 [**powerbi-agent-kit**](https://github.com/chengdesong/powerbi-agent-kit)（`pbi-kit`）组成互补的双仓 Power BI 开源工作流：
+
+- **`bi-blocks`（可视化工作台与编译器）**：负责从脏 Excel/CSV 0→1 清洗建模、星型模型与 DAX 配方、6 套模板×6 套主题、16:9 离线预览及 G1 静态检查。
+- **`powerbi-agent-kit`（Agent 技能与真机验收套件）**：负责二进制 `.pbix` 深度解析（`pbixray`）、AI Agent 规范（`SKILL.md`）与行号索引（`pbi-kit map`）、企业级建模与 SQL 安全门禁（`pbi-kit gate`），以及 Power BI Desktop 真机 DAX 实时对账（`pbi-kit dax`）与多页自动截图（`pbi-kit capture`）。
+
+```bash
+# 1. 用 BI Blocks 将脏表格编译为通过静态门禁的 PBIP 工程
+node dist-cli/bi-blocks.mjs build sales.xlsx --out ./SalesBI --strict
+
+# 2. 用 powerbi-agent-kit 运行企业级星型模型、DAX 与安全门禁
+pbi-kit gate ./SalesBI --fail-on-warning
+
+# 3. 执行真机 DAX 对账与多页截图验收（Windows 原生或 --ssh-host）
+pbi-kit capture ./SalesBI --pages 2 --out ./verify_shots
+```
+
+---
+
 ## 路线图
 
 - **v2.1（已发布）**：Antigravity 风格三栏 IDE 工作台、多项目工作区持久化（Tauri Rust + 浏览器 IndexedDB）、拆解档案库与跨版本 Diff、老报表一键翻新（`.pbip` 原样保模与 `.pbit` TMDL 合成）、零 CDN 单文件 HTML 诊断与 DAX 报告卡（可开关引流角标），以及零 Key 离线确定性 Copilot 快捷规划。
@@ -125,9 +145,9 @@ node dist-cli/bi-blocks.mjs dissect ./SalesBI --format md --out ./report-docs.md
 
 ## 诚实说明与免责声明
 
-- **静态校验 ≠ Desktop 运行时验证**：门禁通过仅代表「结构校验通过（待 Power BI Desktop 打开验证）」，请务必在 Power BI Desktop 中实际打开确认。
+- **静态校验 ≠ Desktop 运行时验证**：门禁通过仅代表「结构校验通过（待 Power BI Desktop 打开验证）」，请务必在 Power BI Desktop 中实际打开确认。如需自动化实时 DAX 对账与 Power BI Desktop 多页截图验收，可搭配 [powerbi-agent-kit](https://github.com/chengdesong/powerbi-agent-kit)（`pbi-kit dax` / `pbi-kit capture`）。
 - **认证 HTML 视觉对象**：`china_multiview` 母版使用微软 AppSource 认证视觉对象 `HTML Content Secure`，首次在 Power BI Desktop 打开需联网自动加载；其余 5 套母版均为 100% 原生离线视觉对象。
-- **二进制 `.pbix` 限制**：若 `.pbix` 仅含压缩二进制 VertiPaq `DataModel` 而无明文 `DataModelSchema`，本工具会完成页面布局与字段引用拆解，并诚实提示在 Power BI Desktop 中导出 `.pbit` 后重新导入以查看全量关系与 DAX。
+- **二进制 `.pbix` 限制**：若 `.pbix` 仅含压缩二进制 VertiPaq `DataModel` 而无明文 `DataModelSchema`，本工具会完成页面布局与字段引用拆解，并诚实提示在 Power BI Desktop 中导出 `.pbit` 后重新导入以查看全量关系与 DAX。如需免 Power BI Desktop 的二进制 `.pbix` DataModel/DAX/M 深度解析，可使用 [powerbi-agent-kit](https://github.com/chengdesong/powerbi-agent-kit) 的 `pbi-kit inspect`。
 - **非官方声明**：BI Blocks 为独立开源项目，与 Microsoft Corporation 无隶属、背书或赞助关系。
 
 ---

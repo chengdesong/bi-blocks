@@ -130,6 +130,26 @@ Every compiled PBIP bundle — and any external project passed to `bi-blocks val
 
 ---
 
+## Companion Toolkit: Power BI Open-Source Suite
+
+BI Blocks is designed to pair with [**powerbi-agent-kit**](https://github.com/chengdesong/powerbi-agent-kit) (`pbi-kit`) as a complementary two-repo Power BI workflow:
+
+- **`bi-blocks` (Studio & Compiler)** — visual 0→1 authoring from messy Excel/CSV spreadsheets, Star Schema & DAX recipes, 6 templates × 6 themes, 16:9 offline preview, and G1 static linting.
+- **`powerbi-agent-kit` (Agent Skill & Verification Kit)** — headless binary `.pbix` DataModel extraction (`pbixray`), AI Agent `SKILL.md` & line-accurate `pbi-kit map`, enterprise modeling/SQL-security gates (`pbi-kit gate`), and automated Power BI Desktop live DAX reconciliation (`pbi-kit dax`) & multi-page screenshots (`pbi-kit capture`).
+
+```bash
+# 1. Compile messy spreadsheets into a gated PBIP project with BI Blocks
+node dist-cli/bi-blocks.mjs build sales.xlsx --out ./SalesBI --strict
+
+# 2. Run enterprise Star Schema, DAX & security gates with powerbi-agent-kit
+pbi-kit gate ./SalesBI --fail-on-warning
+
+# 3. Verify live DAX truth & capture Desktop screenshots (Windows native or --ssh-host)
+pbi-kit capture ./SalesBI --pages 2 --out ./verify_shots
+```
+
+---
+
 ## Roadmap
 
 - **v2.1 (Shipped)**: Antigravity-style 3-pane IDE workbench, multi-project workspace persistence (Tauri Rust + browser IndexedDB), dissection archive & side-by-side diff, 1-click legacy report rebuild (`.pbip` model preservation & `.pbit` TMDL synthesis), zero-CDN shareable HTML diagnostic & DAX report card (toggleable attribution), and offline deterministic Copilot quick-plans.
@@ -143,9 +163,9 @@ Every compiled PBIP bundle — and any external project passed to `bi-blocks val
 
 ## Honest Limitations & Disclaimer
 
-- **Static Validation ≠ Desktop Runtime Verification**: Passing G1 gates means `"Static structure passed (verify in Power BI Desktop)"`. Always open generated `.pbip` projects in Power BI Desktop to confirm runtime rendering, refresh, and query folding.
+- **Static Validation ≠ Desktop Runtime Verification**: Passing G1 gates means `"Static structure passed (verify in Power BI Desktop)"`. Always open generated `.pbip` projects in Power BI Desktop to confirm runtime rendering, refresh, and query folding. For automated live DAX reconciliation and multi-page Power BI Desktop screenshot verification, pair BI Blocks with [powerbi-agent-kit](https://github.com/chengdesong/powerbi-agent-kit) (`pbi-kit dax` / `pbi-kit capture`).
 - **Certified HTML Custom Visual**: The `china_multiview` (*Executive Multi-View*) template uses Microsoft AppSource certified `HTML Content Secure`. First open in Power BI Desktop requires internet access to load the visual; the other 5 templates are 100% native offline visuals.
-- **Compressed Binary `.pbix` Files**: When a `.pbix` contains an opaque binary VertiPaq `DataModel` without plaintext `DataModelSchema`, BI Blocks dissects the layout, visuals, and field references and honestly prompts you to export a `.pbit` from Power BI Desktop for full relationship and DAX extraction.
+- **Compressed Binary `.pbix` Files**: When a `.pbix` contains an opaque binary VertiPaq `DataModel` without plaintext `DataModelSchema`, BI Blocks dissects the layout, visuals, and field references and honestly prompts you to export a `.pbit` from Power BI Desktop for full relationship and DAX extraction. If you need headless binary `.pbix` DataModel/DAX/M extraction without Power BI Desktop, use `pbi-kit inspect` from [powerbi-agent-kit](https://github.com/chengdesong/powerbi-agent-kit).
 - **Non-Affiliation**: BI Blocks is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by Microsoft Corporation**. Power BI, Power Query, DAX, TMDL, PBIR, and PBIP are trademarks of Microsoft Corporation.
 
 ---

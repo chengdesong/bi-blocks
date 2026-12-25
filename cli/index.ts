@@ -11,6 +11,7 @@ import {
   exportDaxToMarkdown,
 } from '../src/engine/dissector';
 import { runStaticGates } from '../src/engine/gates';
+import { mergeFolderFilesToSheet } from '../src/engine/folderMerger';
 import {
   applyCleaningStepsToRows,
   buildHeuristicBlueprint,
@@ -18,6 +19,7 @@ import {
   profileUploadedFiles,
   sanitizeIdentifier,
 } from '../src/engine/profiler';
+import type { TableSourceMeta } from '../src/types/connectors';
 import { BUILTIN_TEMPLATES } from '../src/engine/templates';
 import { BUILTIN_THEMES } from '../src/engine/themes';
 import type {
@@ -117,10 +119,12 @@ function printHelp(): void {
     '       [--template <id,...>] [--theme <id>] [--name <ProjectName>]',
     '      Generate a sample PBIP project (directory or .zip) and run G1 static gates.',
     '',
-    '  profile <file...> [--json] [--out <plan.json>]',
-    '      Profile .xlsx/.xls/.csv files, detect 7 dirty-data issues & Star Schema roles.',
+    '  profile <file...|dir> [--merge-folder] [--pattern all|xlsx|csv] [--source-col <col>]',
+    '          [--sheet <name>] [--json] [--out <plan.json>]',
+    '      Profile .xlsx/.xls/.csv files (or merge a folder), detect 7 dirty-data issues & Star Schema roles.',
     '',
-    '  build <file...> --out <dir|zip> [--name <ProjectName>] [--template <id,...>]',
+    '  build <file...|dir> --out <dir|zip> [--merge-folder] [--pattern all|xlsx|csv] [--source-col <col>]',
+    '        [--sheet <name>] [--name <ProjectName>] [--template <id,...>]',
     '        [--theme <id>] [--culture en-US|zh-CN] [--data-mode inline|local] [--strict]',
     '      Profile -> clean -> build heuristic Star Schema -> compile TMDL/PBIR -> G1 gates.',
     '',
@@ -291,6 +295,36 @@ async function readZipFilesMap(zipPath: string): Promise<Map<string, string | Ui
   return files;
 }
 
+function readFolderDataFiles(dirPath: string): {
+  folderName: string;
+  files: Array<{ name: string; bytes: Uint8Array }>;
+} {
+  const resolved = path.resolve(dirPath);
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+    throw new CliError(`Expected a directory for --merge-folder: ${dirPath}`);
+  }
+  const files: Array<{ name: string; bytes: Uint8Array }> = [];
+  for (const entry of fs.readdirSync(resolved, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    if (entry.name.startsWith('~$') || entry.name.startsWith('._') || entry.name === '.DS_Store') {
+      continue;
+    }
+    const ext = path.extname(entry.name).toLowerCase();
+    if (ext !== '.xlsx' && ext !== '.xls' && ext !== '.csv') continue;
+    files.push({
+      name: entry.name,
+      bytes: new Uint8Array(fs.readFileSync(path.join(resolved, entry.name))),
+    });
+  }
+  return { folderName: path.basename(resolved), files };
+}
+
+function parseFilePattern(raw: string | undefined): 'all' | 'xlsx' | 'csv' {
+  if (!raw || raw === 'all') return 'all';
+  if (raw === 'xlsx' || raw === 'csv') return raw;
+  throw new CliError(`Invalid --pattern "${raw}". Expected "all", "xlsx", or "csv".`);
+}
+
 function readInputDataFiles(filePaths: string[]): Array<{ name: string; bytes: Uint8Array }> {
   if (filePaths.length === 0) {
     throw new CliError('At least one input file (.xlsx, .xls, or .csv) is required.');
@@ -421,13 +455,35 @@ async function cmdDemo(argv: string[]): Promise<number> {
 }
 
 async function cmdProfile(argv: string[]): Promise<number> {
-  const { positionals, flags } = parseArgs(argv, new Set(['out']));
+  const { positionals, flags } = parseArgs(argv, new Set(['out', 'pattern', 'source-col', 'sheet']));
   if (flags.get('help') || flags.get('h')) {
     printHelp();
     return 0;
   }
-  const files = readInputDataFiles(positionals);
-  const { plan } = profileUploadedFiles(files, 'local_files');
+  const mergeFolder = Boolean(flags.get('merge-folder'));
+  let fileCount = 0;
+  let plan: CleaningPlan;
+
+  if (mergeFolder) {
+    if (positionals.length !== 1) {
+      throw new CliError('Usage: bi-blocks profile <dir> --merge-folder [options]');
+    }
+    const { folderName, files } = readFolderDataFiles(positionals[0]);
+    const merged = mergeFolderFilesToSheet(files, {
+      folderName,
+      filePattern: parseFilePattern(getStringFlag(flags, 'pattern')),
+      sheetName: getStringFlag(flags, 'sheet'),
+      sourceFileColumnName: getStringFlag(flags, 'source-col') ?? 'SourceFile',
+      includeSourceFileColumn: true,
+    });
+    fileCount = merged.config.fileCount;
+    const sourceMeta: TableSourceMeta = { kind: 'folder_merge', folderMerge: merged.config };
+    ({ plan } = profileRawSheets([{ ...merged.sheet, sourceMeta }], 'folder_merge'));
+  } else {
+    const files = readInputDataFiles(positionals);
+    fileCount = files.length;
+    ({ plan } = profileUploadedFiles(files, 'local_files'));
+  }
   const jsonOutput = `${JSON.stringify(plan, null, 2)}\n`;
 
   const outFile = getStringFlag(flags, 'out');
@@ -443,7 +499,7 @@ async function cmdProfile(argv: string[]): Promise<number> {
   }
 
   const lines: string[] = [
-    `[BI Blocks Profile] ${files.length} file(s), ${plan.tables.length} table(s) detected`,
+    `[BI Blocks Profile] ${fileCount} file(s), ${plan.tables.length} table(s) detected${mergeFolder ? ' [folder_merge]' : ''}`,
   ];
   for (const t of plan.tables) {
     lines.push(
@@ -476,7 +532,7 @@ async function cmdProfile(argv: string[]): Promise<number> {
 async function cmdBuild(argv: string[]): Promise<number> {
   const { positionals, flags } = parseArgs(
     argv,
-    new Set(['out', 'name', 'template', 'theme', 'culture', 'data-mode']),
+    new Set(['out', 'name', 'template', 'theme', 'culture', 'data-mode', 'pattern', 'source-col', 'sheet']),
   );
   if (flags.get('help') || flags.get('h')) {
     printHelp();
@@ -487,17 +543,39 @@ async function cmdBuild(argv: string[]): Promise<number> {
     throw new CliError('Missing required option: --out <dir|zip>');
   }
 
-  const files = readInputDataFiles(positionals);
+  const mergeFolder = Boolean(flags.get('merge-folder'));
   const culture = parseCulture(getStringFlag(flags, 'culture'));
-  const dataMode = parseDataMode(getStringFlag(flags, 'data-mode'));
+  const dataMode = parseDataMode(getStringFlag(flags, 'data-mode') ?? (mergeFolder ? 'local' : undefined));
   const themeId = parseTheme(getStringFlag(flags, 'theme'));
   const templateIds = parseTemplates(getStringFlag(flags, 'template'), ['executive_overview']);
   const strict = Boolean(flags.get('strict'));
 
-  const baseName = path.basename(positionals[0], path.extname(positionals[0]));
-  const projectName = sanitizeIdentifier(getStringFlag(flags, 'name') ?? baseName, 'BI_Blocks_Report');
+  let plan: CleaningPlan;
+  let rawTables: Record<string, RawSheetData>;
+  let baseName: string;
 
-  const { plan, rawTables } = profileUploadedFiles(files, 'local_files');
+  if (mergeFolder) {
+    if (positionals.length !== 1) {
+      throw new CliError('Usage: bi-blocks build <dir> --merge-folder --out <dir|zip> [options]');
+    }
+    const { folderName, files } = readFolderDataFiles(positionals[0]);
+    const merged = mergeFolderFilesToSheet(files, {
+      folderName,
+      filePattern: parseFilePattern(getStringFlag(flags, 'pattern')),
+      sheetName: getStringFlag(flags, 'sheet'),
+      sourceFileColumnName: getStringFlag(flags, 'source-col') ?? 'SourceFile',
+      includeSourceFileColumn: true,
+    });
+    const sourceMeta: TableSourceMeta = { kind: 'folder_merge', folderMerge: merged.config };
+    ({ plan, rawTables } = profileRawSheets([{ ...merged.sheet, sourceMeta }], 'folder_merge'));
+    baseName = folderName;
+  } else {
+    const files = readInputDataFiles(positionals);
+    baseName = path.basename(positionals[0], path.extname(positionals[0]));
+    ({ plan, rawTables } = profileUploadedFiles(files, 'local_files'));
+  }
+
+  const projectName = sanitizeIdentifier(getStringFlag(flags, 'name') ?? baseName, 'BI_Blocks_Report');
   if (plan.tables.length === 0) {
     throw new CliError('No usable sheets/tables found in the provided input file(s).');
   }

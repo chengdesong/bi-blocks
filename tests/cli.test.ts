@@ -130,4 +130,40 @@ describe('bi-blocks standalone CLI', () => {
     expect(report.status).toBe('PASS');
     expect(report.errorCount).toBe(0);
   });
+
+  it('build --merge-folder compiles a folder of CSVs into a Folder.Files PBIP project passing --strict', () => {
+    const folderDir = path.join(tmpDir, 'monthly_csvs');
+    fs.mkdirSync(folderDir, { recursive: true });
+    fs.writeFileSync(path.join(folderDir, '2025-01.csv'), 'Date,Region,Revenue\n2025-01-15,North,1000\n', 'utf8');
+    fs.writeFileSync(path.join(folderDir, '2025-02.csv'), 'Date,Region,Revenue\n2025-02-15,South,1500\n', 'utf8');
+    fs.writeFileSync(path.join(folderDir, '~$lock.csv'), 'ignored', 'utf8');
+
+    const outDir = path.join(tmpDir, 'FolderCliProj');
+    const buildRes = runCli([
+      'build',
+      folderDir,
+      '--merge-folder',
+      '--pattern',
+      'csv',
+      '--source-col',
+      'SourceFile',
+      '--out',
+      outDir,
+      '--name',
+      'FolderCliProj',
+      '--strict',
+    ]);
+    expect(buildRes.status).toBe(0);
+    expect(fs.existsSync(path.join(outDir, 'FolderCliProj.pbip'))).toBe(true);
+    const exprPath = path.join(outDir, 'FolderCliProj.SemanticModel', 'definition', 'expressions.tmdl');
+    expect(fs.existsSync(exprPath)).toBe(true);
+    expect(fs.readFileSync(exprPath, 'utf8')).toContain('expression DataFolder');
+
+    const valRes = runCli(['validate', outDir, '--strict', '--json']);
+    expect(valRes.status).toBe(0);
+    const report = JSON.parse(valRes.stdout) as { status: string; errorCount: number; warningCount: number };
+    expect(report.status).toBe('PASS');
+    expect(report.errorCount).toBe(0);
+    expect(report.warningCount).toBe(0);
+  });
 });

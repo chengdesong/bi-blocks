@@ -1,5 +1,11 @@
 import type { AiConfig } from '../types/ai';
 import type { TemplateManifest } from '../types/blueprint';
+import type {
+  DbConnectionRuntimeInput,
+  DbQueryPreviewResult,
+  DbTableSummary,
+  DbTestResult,
+} from '../types/connectors';
 
 const TEMPLATES_STORAGE_KEY = 'biblocks_user_templates_v1';
 const AI_CONFIG_STORAGE_KEY = 'biblocks_ai_config_v1';
@@ -218,4 +224,55 @@ export function saveAiConfig(cfg: AiConfig): void {
   } catch {
     // ignore
   }
+}
+
+export async function dbTestConnection(req: DbConnectionRuntimeInput): Promise<DbTestResult> {
+  if (!isTauriRuntime()) {
+    throw new Error('Live database connections require the BI Blocks Desktop app (browsers cannot open raw TCP sockets).');
+  }
+  return tauriInvoke<DbTestResult>('db_test_connection', { req });
+}
+
+export async function dbListTables(req: DbConnectionRuntimeInput): Promise<DbTableSummary[]> {
+  if (!isTauriRuntime()) {
+    throw new Error('Live database schema browsing requires the BI Blocks Desktop app.');
+  }
+  return tauriInvoke<DbTableSummary[]>('db_list_tables', { req });
+}
+
+export async function dbPreviewQuery(req: {
+  connection: DbConnectionRuntimeInput;
+  schema?: string;
+  table?: string;
+  customSql?: string;
+  limit?: number;
+}): Promise<DbQueryPreviewResult> {
+  if (!isTauriRuntime()) {
+    throw new Error('Live database queries require the BI Blocks Desktop app.');
+  }
+  return tauriInvoke<DbQueryPreviewResult>('db_preview_query', { req });
+}
+
+export async function pickSqliteFile(): Promise<{ fileName: string; filePath: string } | null> {
+  if (!isTauriRuntime()) return null;
+  return tauriInvoke<{ fileName: string; filePath: string } | null>('pick_sqlite_file');
+}
+
+export async function pickFolderDataFiles(extensions: string[] = ['xlsx', 'xls', 'csv']): Promise<{
+  folderName: string;
+  files: Array<{ name: string; bytes: Uint8Array }>;
+  skippedFiles: string[];
+} | null> {
+  if (!isTauriRuntime()) return null;
+  const picked = await tauriInvoke<{
+    folderName: string;
+    entries: Array<{ path: string; content: string; isBase64: boolean }>;
+    skippedFiles: string[];
+  } | null>('pick_folder_data_files', { extensions });
+  if (!picked) return null;
+  return {
+    folderName: picked.folderName,
+    files: picked.entries.map((e) => ({ name: e.path, bytes: base64ToBytes(e.content) })),
+    skippedFiles: picked.skippedFiles,
+  };
 }

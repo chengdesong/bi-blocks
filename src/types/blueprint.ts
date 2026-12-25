@@ -1,3 +1,5 @@
+import type { TableSourceMeta } from './connectors';
+
 export type AppLocale = 'en' | 'zh';
 export type ModelCulture = 'en-US' | 'zh-CN';
 
@@ -113,11 +115,12 @@ export interface ProfiledTable {
   cleaningSteps: CleaningSteps;
   roleHint: SemanticRole;
   primaryKeyCandidate?: string;
+  sourceMeta?: TableSourceMeta;
 }
 
 export interface CleaningPlan {
   version: '3.0';
-  sourceType: 'local_files' | 'demo';
+  sourceType: 'local_files' | 'demo' | 'folder_merge' | 'database';
   createdAt: string;
   tables: ProfiledTable[];
 }
@@ -211,6 +214,8 @@ export interface ModelTableSpec {
   viewSwitchItems?: Array<{ viewId: number; viewName: string; sortOrder: number }>;
   /** Date table range */
   dateRange?: { startYear: number; endYear: number };
+  /** Source metadata for folder_merge or database M generation */
+  sourceMeta?: TableSourceMeta;
 }
 
 export interface RelationshipSpec {

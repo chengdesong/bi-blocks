@@ -1,3 +1,5 @@
+mod db;
+
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -365,7 +367,7 @@ fn read_workspace_index_list(index_path: &Path) -> Vec<serde_json::Value> {
     }
 }
 
-fn list_workspace_index(app: &tauri::AppHandle, kind: &str, index_file: &str) -> Result<String, String> {
+pub(crate) fn list_workspace_index(app: &tauri::AppHandle, kind: &str, index_file: &str) -> Result<String, String> {
     let path = workspace_subdir(app, kind)?.join(index_file);
     if !path.exists() {
         return Ok("[]".to_string());
@@ -384,7 +386,7 @@ fn load_workspace_item(app: &tauri::AppHandle, kind: &str, id: &str) -> Result<O
     Ok(Some(content))
 }
 
-fn save_workspace_item(
+pub(crate) fn save_workspace_item(
     app: &tauri::AppHandle,
     kind: &str,
     index_file: &str,
@@ -413,7 +415,7 @@ fn save_workspace_item(
         .map_err(|e| format!("Failed to update workspace index: {}", e))
 }
 
-fn delete_workspace_item(
+pub(crate) fn delete_workspace_item(
     app: &tauri::AppHandle,
     kind: &str,
     index_file: &str,
@@ -517,6 +519,14 @@ pub fn run() {
             load_dissection_record,
             save_dissection_record,
             delete_dissection_record,
+            db::db_test_connection,
+            db::db_list_tables,
+            db::db_preview_query,
+            db::pick_sqlite_file,
+            db::pick_folder_data_files,
+            db::list_db_connections,
+            db::save_db_connection,
+            db::delete_db_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running BI Blocks");

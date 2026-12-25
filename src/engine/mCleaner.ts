@@ -1,6 +1,10 @@
 import type { CleaningSteps, ColumnDataType, ModelCulture, ProfiledColumn, ProfiledTable } from '../types/blueprint';
+import type { DatabaseSourceMeta, FolderMergeConfig } from '../types/connectors';
 
 export const DATA_FOLDER_PLACEHOLDER = 'DATA_FOLDER_PATH';
+export const DB_SERVER_PLACEHOLDER = 'DB_SERVER_HOST';
+export const DB_NAME_PLACEHOLDER = 'DB_DATABASE_NAME';
+export const SQLITE_DSN_PLACEHOLDER = 'SQLITE_ODBC_DSN';
 
 export const DEFAULT_SUBTOTAL_TOKENS = [
   '合计',
@@ -295,6 +299,210 @@ export function buildCleanedLocalFileM(table: ProfiledTable, steps: CleaningStep
   }
 
   // Strip trailing comma from the final let-binding (trailing comma before `in` is invalid M syntax)
+  const lastIdx = lines.length - 1;
+  if (lines[lastIdx]?.endsWith(',')) {
+    lines[lastIdx] = lines[lastIdx].slice(0, -1);
+  }
+
+  lines.push('in', `    ${prev}`);
+  return lines.join('\n');
+}
+
+function appendCleaningStepsM(
+  lines: string[],
+  startPrev: string,
+  table: ProfiledTable,
+  steps: CleaningSteps,
+  skipInitialPromote = false,
+): string {
+  let prev = startPrev;
+
+  if (!skipInitialPromote) {
+    if (steps.enableHeaderOffset && steps.headerOffset > 0) {
+      lines.push(`    Skipped = Table.Skip(${prev}, ${steps.headerOffset}),`);
+      prev = 'Skipped';
+    }
+    lines.push(`    Promoted = Table.PromoteHeaders(${prev}, [PromoteAllScalars=true]),`);
+    prev = 'Promoted';
+  }
+
+  if (steps.enableFillDown && steps.fillDownColumns.length > 0) {
+    lines.push(`    Filled = Table.FillDown(${prev}, ${mList(steps.fillDownColumns)}),`);
+    prev = 'Filled';
+  }
+
+  if (steps.subtotalFilter?.enabled && steps.subtotalFilter.dimensionColumns.length > 0) {
+    const tokens = steps.subtotalFilter.tokens.length > 0 ? steps.subtotalFilter.tokens : DEFAULT_SUBTOTAL_TOKENS;
+    const tokenList = mList(tokens.map((t) => t.toLowerCase()));
+    const predicates = steps.subtotalFilter.dimensionColumns.map(
+      (col) =>
+        `let v = Text.Lower(Text.Trim(Text.From(if Record.Field(_, ${mStr(col)}) = null then "" else Record.Field(_, ${mStr(col)})))) in not List.AnyTrue(List.Transform(${tokenList}, (tok) => Text.Contains(v, tok)))`,
+    );
+    lines.push(`    NoSubtotals = Table.SelectRows(${prev}, each ${predicates.join(' and ')}),`);
+    prev = 'NoSubtotals';
+  }
+
+  if (steps.unpivot?.enabled && steps.unpivot.idColumns.length > 0) {
+    lines.push(
+      `    Unpivoted = Table.UnpivotOtherColumns(${prev}, ${mList(steps.unpivot.idColumns)}, ${mStr(steps.unpivot.attributeName)}, ${mStr(steps.unpivot.valueName)}),`,
+    );
+    prev = 'Unpivoted';
+  }
+
+  const unpivotedPeriodSet = new Set<string>(steps.unpivot?.enabled ? steps.unpivot.periodColumns : []);
+  const numCols = steps.unpivot?.enabled
+    ? [...new Set([...steps.numericCleanColumns.filter((c) => !unpivotedPeriodSet.has(c)), steps.unpivot.valueName])]
+    : steps.numericCleanColumns;
+  if (steps.enableNumericClean && numCols.length > 0) {
+    const transforms = numCols.map((colName) => {
+      const colMeta = table.columns.find((c) => c.name === colName);
+      const isPct = Boolean(colMeta?.isPercentColumn);
+      return `{${mStr(colName)}, ${buildNumericCleanFn(isPct)}, type number}`;
+    });
+    lines.push(`    CleanedNums = Table.TransformColumns(${prev}, {${transforms.join(', ')}}),`);
+    prev = 'CleanedNums';
+  }
+
+  const dateCols = steps.unpivot?.enabled
+    ? [...new Set([...steps.dateColumns.filter((c) => !unpivotedPeriodSet.has(c)), steps.unpivot.attributeName])]
+    : steps.dateColumns;
+  if (steps.enableDateParse && dateCols.length > 0) {
+    const transforms = dateCols.map((colName) => `{${mStr(colName)}, ${buildPeriodToDateFn()}, type date}`);
+    lines.push(`    ParsedDates = Table.TransformColumns(${prev}, {${transforms.join(', ')}}),`);
+    prev = 'ParsedDates';
+  }
+
+  if (table.roleHint === 'dim' && steps.enableDeduplicate && steps.deduplicateBy.length > 0) {
+    lines.push(`    Deduplicated = Table.Distinct(${prev}, ${mList(steps.deduplicateBy)}),`);
+    prev = 'Deduplicated';
+  }
+
+  return prev;
+}
+
+/**
+ * Generates dynamic Power Query `Folder.Files(DataFolder)` M script that filters out
+ * hidden/temporary files, parses CSV/XLSX files, optionally adds SourceFile, combines
+ * rows, and applies all enabled dirty-data cleaning steps.
+ */
+export function buildFolderMergeM(
+  table: ProfiledTable,
+  steps: CleaningSteps,
+  folderConfig: FolderMergeConfig,
+): string {
+  const lines: string[] = ['let'];
+  const allowedExts =
+    folderConfig.filePattern === 'xlsx'
+      ? '{".xlsx", ".xls"}'
+      : folderConfig.filePattern === 'csv'
+        ? '{".csv"}'
+        : '{".xlsx", ".xls", ".csv"}';
+
+  const sheetSelector = folderConfig.sheetName
+    ? `let Wb = Excel.Workbook([Content], true, true), Hit = Table.SelectRows(Wb, each [Kind] = "Sheet" and [Item] = ${mStr(folderConfig.sheetName)}) in if Table.RowCount(Hit) > 0 then Hit{0}[Data] else Wb{0}[Data]`
+    : 'let Wb = Excel.Workbook([Content], true, true), Hit = Table.SelectRows(Wb, each [Kind] = "Sheet") in Hit{0}[Data]';
+
+  const parseCsvExpr = 'Table.PromoteHeaders(Csv.Document([Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true])';
+  const parseExpr =
+    folderConfig.filePattern === 'csv'
+      ? parseCsvExpr
+      : folderConfig.filePattern === 'xlsx'
+        ? sheetSelector
+        : `if Text.Lower([Extension]) = ".csv" then ${parseCsvExpr} else (${sheetSelector})`;
+
+  const srcColName = folderConfig.sourceFileColumnName || 'SourceFile';
+
+  lines.push('    Source = Folder.Files(DataFolder),');
+  lines.push(
+    `    Filtered = Table.SelectRows(Source, each [Attributes]?[Hidden]? <> true and not Text.StartsWith([Name], "~$") and not Text.StartsWith([Name], "._") and List.Contains(${allowedExts}, Text.Lower([Extension]))),`,
+  );
+  lines.push(`    Parsed = Table.AddColumn(Filtered, "_Data", each ${parseExpr}),`);
+  if (folderConfig.includeSourceFileColumn) {
+    lines.push(
+      `    WithSource = Table.AddColumn(Parsed, "_Tagged", each Table.AddColumn([_Data], ${mStr(srcColName)}, (r) => [Name], type text)),`,
+    );
+    lines.push('    Combined = Table.Combine(WithSource[_Tagged]),');
+  } else {
+    lines.push('    Combined = Table.Combine(Parsed[_Data]),');
+  }
+
+  // Note: each file already promoted headers when parsed above
+  const prev = appendCleaningStepsM(lines, 'Combined', table, steps, true);
+
+  // Strip trailing comma from the final let-binding
+  const lastIdx = lines.length - 1;
+  if (lines[lastIdx]?.endsWith(',')) {
+    lines[lastIdx] = lines[lastIdx].slice(0, -1);
+  }
+
+  lines.push('in', `    ${prev}`);
+  return lines.join('\n');
+}
+
+/**
+ * Generates parameterized, credential-free Power Query M script for read-only database sources.
+ * Uses `DbServer`/`DbName` (or `SqliteDsn`) expressions so no secrets or personal paths ever appear.
+ */
+export function buildDatabaseTableM(
+  table: ProfiledTable,
+  dbMeta: DatabaseSourceMeta,
+  steps?: CleaningSteps,
+): string {
+  const lines: string[] = ['let'];
+  const schema = dbMeta.schema?.trim() || (dbMeta.driver === 'sqlserver' ? 'dbo' : dbMeta.driver === 'postgres' ? 'public' : '');
+  const objectName = dbMeta.objectName?.trim() || table.name;
+  const customSql = dbMeta.customSql?.trim();
+  const useNative = Boolean(dbMeta.useNativeQuery && customSql);
+
+  switch (dbMeta.driver) {
+    case 'sqlserver':
+      lines.push('    Source = Sql.Database(DbServer, DbName),');
+      if (useNative && customSql) {
+        lines.push(`    Data = Value.NativeQuery(Source, ${mStr(customSql)}, null, [EnableFolding=true]),`);
+      } else {
+        lines.push(`    Data = Source{[Schema=${mStr(schema)},Item=${mStr(objectName)}]}[Data],`);
+      }
+      break;
+    case 'postgres':
+      lines.push('    Source = PostgreSQL.Database(DbServer, DbName),');
+      if (useNative && customSql) {
+        lines.push(`    Data = Value.NativeQuery(Source, ${mStr(customSql)}, null, [EnableFolding=true]),`);
+      } else {
+        lines.push(`    Data = Source{[Schema=${mStr(schema)},Item=${mStr(objectName)}]}[Data],`);
+      }
+      break;
+    case 'mysql':
+      lines.push('    Source = MySQL.Database(DbServer, DbName),');
+      if (useNative && customSql) {
+        lines.push(`    Data = Value.NativeQuery(Source, ${mStr(customSql)}, null, [EnableFolding=true]),`);
+      } else if (schema) {
+        lines.push(`    Data = Source{[Schema=${mStr(schema)},Item=${mStr(objectName)}]}[Data],`);
+      } else {
+        lines.push(`    Data = Source{[Item=${mStr(objectName)}]}[Data],`);
+      }
+      break;
+    case 'sqlite':
+    default:
+      lines.push('    Source = Odbc.DataSource("dsn=" & SqliteDsn, [HierarchicalNavigation=true]),');
+      if (useNative && customSql) {
+        lines.push(`    Data = Value.NativeQuery(Source, ${mStr(customSql)}, null, [EnableFolding=true]),`);
+      } else {
+        lines.push(`    Data = Source{[Name=${mStr(objectName)}]}[Data],`);
+      }
+      break;
+  }
+
+  let prev = 'Data';
+  if (steps) {
+    prev = appendCleaningStepsM(lines, prev, table, steps, true);
+  }
+
+  if (table.columns.length > 0) {
+    const typePairs = table.columns.map((c) => `{${mStr(c.name)}, ${mTypeFor(c.dataType)}}`).join(', ');
+    lines.push(`    Typed = Table.TransformColumnTypes(${prev}, {${typePairs}})`);
+    prev = 'Typed';
+  }
+
   const lastIdx = lines.length - 1;
   if (lines[lastIdx]?.endsWith(',')) {
     lines[lastIdx] = lines[lastIdx].slice(0, -1);

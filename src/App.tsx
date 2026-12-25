@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { DatabaseConnectionModal } from './components/connections/DatabaseConnectionModal';
 import { DissectWorkspace } from './components/dissector/DissectWorkspace';
 import { ProjectCenterStage } from './components/ide/ProjectCenterStage';
 import { AiSettingsModal } from './components/layout/AiSettingsModal';
@@ -117,6 +118,7 @@ export default function App() {
 
         <AiSettingsModal />
         <PbiGuideModal />
+        <DatabaseConnectionModal />
 
         {toastMessage && (
           <div className="pointer-events-none fixed bottom-11 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-medium text-white shadow-lg">

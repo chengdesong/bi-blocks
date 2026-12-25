@@ -37,6 +37,8 @@ const PERIOD_HEADER_PATTERNS = [
 const DIRTY_TOKEN_SET = new Set(['', '-', '--', '—', 'N/A', 'NA', '#DIV/0!', '#N/A', '#VALUE!', '#REF!', 'NULL']);
 const SUBTOTAL_REGEX = /合计|小计|总计|汇总|grand\s+total|sub[-\s]?total|\btotal\b|\bsummary\b/i;
 
+import type { TableSourceMeta } from '../types/connectors';
+
 export function sanitizeIdentifier(raw: string, fallback = 'Item'): string {
   const cleaned = String(raw ?? '')
     .trim()
@@ -67,7 +69,7 @@ export function decodeCsvBytes(bytes: Uint8Array): { text: string; encoding: str
   }
 }
 
-function parseCsvMatrix(text: string): unknown[][] {
+export function parseCsvMatrix(text: string): unknown[][] {
   const rows: unknown[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -529,8 +531,9 @@ export function profileRawSheets(
     encoding: string;
     matrix: unknown[][];
     verticalMerges: Array<{ startRow: number; endRow: number; col: number }>;
+    sourceMeta?: TableSourceMeta;
   }>,
-  sourceType: 'local_files' | 'demo' = 'demo',
+  sourceType: CleaningPlan['sourceType'] = 'demo',
 ): { plan: CleaningPlan; rawTables: Record<string, RawSheetData> } {
   const tables: ProfiledTable[] = [];
   const rawTables: Record<string, RawSheetData> = {};
@@ -547,9 +550,11 @@ export function profileRawSheets(
       verticalMerges: s.verticalMerges,
       encoding: s.encoding,
     };
-    tables.push(
-      profileSheet(tableId, s.fileName, s.sheetName, s.fileFormat, s.encoding, s.matrix, s.verticalMerges),
-    );
+    const profiled = profileSheet(tableId, s.fileName, s.sheetName, s.fileFormat, s.encoding, s.matrix, s.verticalMerges);
+    if (s.sourceMeta) {
+      profiled.sourceMeta = s.sourceMeta;
+    }
+    tables.push(profiled);
   }
 
   return {
@@ -915,6 +920,7 @@ export function buildHeuristicBlueprint(
         summarizeBy: cd.role === 'fact' && c.dataType === 'double' ? 'sum' : 'none',
       })),
       cleaningSteps: pt.cleaningSteps,
+      ...(pt.sourceMeta ? { sourceMeta: pt.sourceMeta } : {}),
     });
   }
 

@@ -57,6 +57,9 @@ export function WorkspaceSidebar() {
     setCompareDissectionIds,
     cleaningPlan,
     cleanedTables,
+    dbConnections,
+    setDbModalOpen,
+    deleteDbConnectionProfile,
     userTemplates,
     showToast,
   } = useStudioStore();
@@ -429,58 +432,107 @@ export function WorkspaceSidebar() {
 
         {/* Section 3: Data Connections */}
         <section>
-          <button
-            type="button"
-            onClick={() => toggleSection('connections')}
-            className="flex w-full items-center gap-1 px-1.5 py-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase hover:text-slate-800"
-          >
-            {openSections.connections ? (
-              <ChevronDown className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronRight className="h-3.5 w-3.5" />
-            )}
-            <Database className="h-3.5 w-3.5 text-emerald-600" />
-            {tr('sidebar.connections')}
-          </button>
+          <div className="flex items-center justify-between px-1.5 py-1">
+            <button
+              type="button"
+              onClick={() => toggleSection('connections')}
+              className="flex items-center gap-1 text-[11px] font-bold tracking-wide text-slate-500 uppercase hover:text-slate-800"
+            >
+              {openSections.connections ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
+              )}
+              <Database className="h-3.5 w-3.5 text-emerald-600" />
+              {tr('sidebar.connections')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDbModalOpen(true, null)}
+              className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+            >
+              <Plus className="h-3 w-3" />
+              {tr('sidebar.connectDb')}
+            </button>
+          </div>
 
           {openSections.connections && (
             <div className="mt-1 space-y-1.5 px-1">
+              {dbConnections.length > 0 && (
+                <div className="space-y-1">
+                  {dbConnections.map((conn) => (
+                    <div
+                      key={conn.id}
+                      onClick={() => setDbModalOpen(true, conn.id)}
+                      className="group flex cursor-pointer items-center justify-between rounded-md border border-emerald-200/70 bg-emerald-50/40 px-2 py-1 text-[11px] hover:bg-emerald-50"
+                    >
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Database className="h-3 w-3 shrink-0 text-emerald-600" />
+                        <span className="truncate font-medium text-slate-700">{conn.name}</span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="rounded bg-white px-1 py-0.5 text-[9px] font-bold uppercase text-emerald-700">
+                          {conn.driver === 'sqlserver' ? 'MSSQL' : conn.driver}
+                        </span>
+                        <button
+                          type="button"
+                          title={tr('sidebar.delete')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void deleteDbConnectionProfile(conn.id).then(() =>
+                              showToast(tr('db.profileDeleted')),
+                            );
+                          }}
+                          className="hidden rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 group-hover:block"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {activeTables.length === 0 ? (
                 <div className="text-[11px] text-slate-400">{tr('sidebar.connectionsEmpty')}</div>
               ) : (
                 <div className="space-y-1">
                   {activeTables.map((tbl) => {
                     const cleaned = cleanedTables[tbl.id];
+                    const kind = tbl.sourceMeta?.kind ?? 'file';
+                    const badgeLabel = kind === 'database' ? 'DB' : kind === 'folder_merge' ? 'DIR' : 'XLS';
                     return (
                       <div
                         key={tbl.id}
-                        className="flex items-center justify-between rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[11px]"
+                        className="flex items-center justify-between gap-1 rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[11px]"
                       >
                         <div className="flex min-w-0 items-center gap-1.5">
                           <Table2 className="h-3 w-3 shrink-0 text-slate-400" />
                           <span className="truncate font-medium text-slate-700">{tbl.name}</span>
                         </div>
-                        <span className="shrink-0 text-[10px] text-slate-400">
-                          {tr('sidebar.tableRows', {
-                            rows: cleaned?.cleanedRowCount ?? tbl.rowCount,
-                          })}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <span
+                            className={`rounded px-1 py-0.5 text-[8px] font-bold ${
+                              kind === 'database'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : kind === 'folder_merge'
+                                  ? 'bg-indigo-50 text-indigo-700'
+                                  : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {badgeLabel}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {tr('sidebar.tableRows', {
+                              rows: cleaned?.cleanedRowCount ?? tbl.rowCount,
+                            })}
+                          </span>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               )}
-
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-100/70 px-2.5 py-2">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-semibold text-slate-600">
-                    {tr('sidebar.dbTeaserTitle')}
-                  </span>
-                </div>
-                <span className="mt-1 inline-block rounded-full bg-slate-200/90 px-2 py-0.5 text-[9px] font-semibold text-slate-600">
-                  {tr('sidebar.dbTeaserBadge')}
-                </span>
-              </div>
             </div>
           )}
         </section>

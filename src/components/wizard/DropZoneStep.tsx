@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Database,
   FileSpreadsheet,
+  FolderGit2,
   FolderOpen,
   Layers,
   Loader2,
@@ -12,13 +14,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import { pickLocalFiles } from '../../services/platform';
+import { pickFolderDataFiles, pickLocalFiles } from '../../services/platform';
 import { useStudioStore } from '../../store/useStudioStore';
 
 export function DropZoneStep() {
-  const { ingestFiles, loadDemoProject, lastError, clearLastError, showToast } = useStudioStore();
+  const { ingestFiles, ingestFolderMerge, setDbModalOpen, loadDemoProject, lastError, clearLastError, showToast } = useStudioStore();
   const { tr } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -77,6 +80,58 @@ export function DropZoneStep() {
       const msg = tr('drop.dialogErr', { message: err instanceof Error ? err.message : String(err) });
       setLocalError(msg);
       showToast(msg);
+      setLoading(false);
+    }
+  };
+
+  const handleChooseFolderMerge = async () => {
+    if (loading) return;
+    setLocalError(null);
+    clearLastError();
+    try {
+      const native = await pickFolderDataFiles(['xlsx', 'xls', 'csv']);
+      if (native === null) {
+        folderInputRef.current?.click();
+        return;
+      }
+      if (native.files.length === 0) {
+        setLocalError(tr('drop.folderEmptyErr'));
+        return;
+      }
+      setLoading(true);
+      try {
+        ingestFolderMerge(native.folderName, native.files);
+      } finally {
+        setLoading(false);
+      }
+    } catch (err) {
+      const msg = tr('drop.readErr', { message: err instanceof Error ? err.message : String(err) });
+      setLocalError(msg);
+      showToast(msg);
+      setLoading(false);
+    }
+  };
+
+  const handleFolderInputList = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setLocalError(null);
+    clearLastError();
+    setLoading(true);
+    try {
+      const arr = Array.from(fileList);
+      const firstRel = (arr[0] as File & { webkitRelativePath?: string }).webkitRelativePath ?? '';
+      const folderName = firstRel.split('/')[0] || 'DataFolder';
+      const loaded: Array<{ name: string; bytes: Uint8Array }> = [];
+      for (const file of arr) {
+        const buf = await file.arrayBuffer();
+        loaded.push({ name: file.name, bytes: new Uint8Array(buf) });
+      }
+      ingestFolderMerge(folderName, loaded);
+    } catch (err) {
+      const msg = tr('drop.readErr', { message: err instanceof Error ? err.message : String(err) });
+      setLocalError(msg);
+      showToast(msg);
+    } finally {
       setLoading(false);
     }
   };
@@ -141,6 +196,19 @@ export function DropZoneStep() {
         }}
         className="hidden"
       />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+        onChange={(e) => {
+          const files = e.target.files;
+          void handleFolderInputList(files).finally(() => {
+            e.target.value = '';
+          });
+        }}
+        className="hidden"
+      />
 
       <div
         onDragOver={(e) => {
@@ -194,6 +262,43 @@ export function DropZoneStep() {
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> {tr('drop.pillOffline')}
           </span>
         </div>
+      </div>
+
+      {/* M2 Secondary Ingestion Actions: Folder.Files Merge & Read-Only Database */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void handleChooseFolderMerge()}
+          className="flex items-start gap-3 rounded-2xl border border-indigo-200/80 bg-white p-4 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40 disabled:opacity-50"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+            <FolderGit2 className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-slate-900">{tr('drop.folderMergeTitle')}</div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+              {tr('drop.folderMergeDesc')}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => setDbModalOpen(true, null)}
+          className="flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-white p-4 text-left transition hover:border-emerald-400 hover:bg-emerald-50/40 disabled:opacity-50"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+            <Database className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-slate-900">{tr('drop.dbConnectTitle')}</div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+              {tr('drop.dbConnectDesc')}
+            </p>
+          </div>
+        </button>
       </div>
 
       <div className="flex items-center justify-between gap-4 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 via-blue-50/80 to-white px-6 py-4">

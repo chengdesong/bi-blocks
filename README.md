@@ -152,10 +152,10 @@ pbi-kit capture ./SalesBI --pages 2 --out ./verify_shots
 
 ## Roadmap
 
+- **v2.2 (In Tree · Local Ready)**: Native Rust read-only database connectors (`SQL Server` / `PostgreSQL` / `MySQL` / `SQLite` with dual-layer `SELECT`/`WITH` SQL guard and zero credential persistence) and `Folder.Files` batch Excel/CSV merge (Desktop, Web Playground, and CLI `--merge-folder`).
 - **v2.1 (Shipped)**: Antigravity-style 3-pane IDE workbench, multi-project workspace persistence (Tauri Rust + browser IndexedDB), dissection archive & side-by-side diff, 1-click legacy report rebuild (`.pbip` model preservation & `.pbit` TMDL synthesis), zero-CDN shareable HTML diagnostic & DAX report card (toggleable attribution), and offline deterministic Copilot quick-plans.
 - **v2.0 (Shipped)**: English-first i18n, global dirty-data engine, dual TMDL cultures (`en-US` / `zh-CN`), GitHub Pages Web Playground, cross-platform Tauri v2 release matrix, standalone `bi-blocks` CLI, G1 static linter, MIT open-source community files.
-- **v2.2+ (Planned)**:
-  - Native Rust read-only database connectors (`SQL Server`, `PostgreSQL`, `MySQL`, `SQLite`) and `Folder.Files` batch merge.
+- **v2.3+ (Planned)**:
   - `@bi-blocks/mcp` stdio MCP server for Claude Code, Cursor, Codex, and Antigravity (`profile_spreadsheets`, `build_pbip`, `validate_pbip`, `dissect_pbi`, `list_dax_recipes`).
   - Optional lightweight binary `.pbix` `DataModel` dissection plugin/sidecar.
 

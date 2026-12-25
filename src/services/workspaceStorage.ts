@@ -1,3 +1,4 @@
+import type { DbConnectionProfile } from '../types/connectors';
 import type {
   DissectionRecord,
   DissectionRecordSummary,
@@ -7,12 +8,14 @@ import type {
 import { isTauriRuntime } from './platform';
 
 const IDB_NAME = 'bi_blocks_workspace_v1';
-const IDB_VERSION = 1;
+const IDB_VERSION = 2;
 const STORE_PROJECTS = 'projects';
 const STORE_DISSECTIONS = 'dissections';
+const STORE_CONNECTIONS = 'connections';
 
 const memProjects = new Map<string, WorkspaceProjectDocument>();
 const memDissections = new Map<string, DissectionRecord>();
+const memConnections = new Map<string, DbConnectionProfile>();
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -72,6 +75,9 @@ function openWorkspaceDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_DISSECTIONS)) {
         db.createObjectStore(STORE_DISSECTIONS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_CONNECTIONS)) {
+        db.createObjectStore(STORE_CONNECTIONS, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -264,7 +270,74 @@ export async function deleteDissection(id: string): Promise<void> {
   memDissections.delete(id);
 }
 
+export function sanitizeConnectionProfile(
+  profile: DbConnectionProfile & { password?: unknown; sqliteFilePath?: unknown },
+): DbConnectionProfile {
+  return {
+    id: profile.id,
+    name: profile.name,
+    driver: profile.driver,
+    host: profile.host,
+    port: profile.port,
+    database: profile.database,
+    username: profile.username,
+    sslMode: profile.sslMode,
+    ...(profile.sqliteFileName ? { sqliteFileName: profile.sqliteFileName } : {}),
+    updatedAt: profile.updatedAt,
+  };
+}
+
+export async function listDbConnections(): Promise<DbConnectionProfile[]> {
+  if (isTauriRuntime()) {
+    const raw = await tauriInvoke<string>('list_db_connections');
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? (parsed as DbConnectionProfile[]) : [];
+    return sortByIsoDesc(list.map(sanitizeConnectionProfile), (item) => item.updatedAt ?? '');
+  }
+  if (hasIndexedDb()) {
+    const list = await idbGetAll<DbConnectionProfile>(STORE_CONNECTIONS);
+    return sortByIsoDesc(list.map(sanitizeConnectionProfile), (item) => item.updatedAt ?? '');
+  }
+  return sortByIsoDesc(
+    [...memConnections.values()].map(sanitizeConnectionProfile),
+    (item) => item.updatedAt ?? '',
+  );
+}
+
+export async function saveDbConnection(
+  profile: DbConnectionProfile & { password?: unknown; sqliteFilePath?: unknown },
+): Promise<DbConnectionProfile> {
+  const clean = sanitizeConnectionProfile(cloneSerializable(profile));
+  if (isTauriRuntime()) {
+    await tauriInvoke('save_db_connection', {
+      id: clean.id,
+      summaryJson: JSON.stringify(clean),
+      docJson: JSON.stringify(clean),
+    });
+    return clean;
+  }
+  if (hasIndexedDb()) {
+    await idbPut(STORE_CONNECTIONS, clean);
+    return clean;
+  }
+  memConnections.set(clean.id, clean);
+  return clean;
+}
+
+export async function deleteDbConnection(id: string): Promise<void> {
+  if (isTauriRuntime()) {
+    await tauriInvoke('delete_db_connection', { id });
+    return;
+  }
+  if (hasIndexedDb()) {
+    await idbDelete(STORE_CONNECTIONS, id);
+    return;
+  }
+  memConnections.delete(id);
+}
+
 export function resetInMemoryWorkspaceStorage(): void {
   memProjects.clear();
   memDissections.clear();
+  memConnections.clear();
 }

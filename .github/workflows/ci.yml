@@ -37,3 +37,22 @@ jobs:
           node dist-cli/bi-blocks.mjs demo --out /tmp/biblocks-ci-smoke/DemoProj --lang en --name DemoProj
           node dist-cli/bi-blocks.mjs validate /tmp/biblocks-ci-smoke/DemoProj --strict
           rm -rf /tmp/biblocks-ci-smoke
+
+  rust-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Run Rust check & tests
+        run: |
+          cargo check --manifest-path src-tauri/Cargo.toml
+          cargo test --manifest-path src-tauri/Cargo.toml

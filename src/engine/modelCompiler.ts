@@ -10,10 +10,15 @@ import { renderMeasuresTableTmdl, tmdlQuote } from './daxRecipes';
 import {
   buildCleanedLocalFileM,
   buildConformedDimM,
+  buildDatabaseTableM,
   buildDimDateM,
+  buildFolderMergeM,
   buildInlineTableM,
   buildViewSwitchM,
   DATA_FOLDER_PLACEHOLDER,
+  DB_NAME_PLACEHOLDER,
+  DB_SERVER_PLACEHOLDER,
+  SQLITE_DSN_PLACEHOLDER,
 } from './mCleaner';
 import { getThemeById } from './themes';
 
@@ -144,7 +149,13 @@ function renderDataTableTmdl(
       },
       roleHint: table.role,
     };
-    mCode = buildCleanedLocalFileM(fakeProfiled, fakeProfiled.cleaningSteps);
+    if (table.sourceMeta?.kind === 'database' && table.sourceMeta.database) {
+      mCode = buildDatabaseTableM(fakeProfiled, table.sourceMeta.database, fakeProfiled.cleaningSteps);
+    } else if (table.sourceMeta?.kind === 'folder_merge' && table.sourceMeta.folderMerge) {
+      mCode = buildFolderMergeM(fakeProfiled, fakeProfiled.cleaningSteps, table.sourceMeta.folderMerge);
+    } else {
+      mCode = buildCleanedLocalFileM(fakeProfiled, fakeProfiled.cleaningSteps);
+    }
   }
 
   lines.push(`\tpartition ${tmdlQuote(table.name)} = m`);
@@ -215,16 +226,65 @@ export function compileSemanticModelFiles(
     `cultureInfo ${culture}\n\n\tlinguisticMetadata =\n\t\t\t{\n\t\t\t  "Version": "1.0.0",\n\t\t\t  "Language": "${culture}"\n\t\t\t}\n\t\tcontentType: json\n`,
   );
 
-  // Local folder parameter expression
-  if (blueprint.dataMode === 'local_folder') {
+  // Parameter expressions (only emitted when referenced, zero secrets or personal paths)
+  const needsDataFolder =
+    blueprint.dataMode === 'local_folder' ||
+    blueprint.model.tables.some(
+      (t) =>
+        t.sourceMeta?.kind === 'folder_merge' &&
+        !(blueprint.dataMode === 'inline_embedded' && t.sourceTableId && cleanedTables[t.sourceTableId]),
+    );
+  const needsDbServer = blueprint.model.tables.some(
+    (t) =>
+      t.sourceMeta?.kind === 'database' &&
+      t.sourceMeta.database &&
+      t.sourceMeta.database.driver !== 'sqlite' &&
+      !(blueprint.dataMode === 'inline_embedded' && t.sourceTableId && cleanedTables[t.sourceTableId]),
+  );
+  const needsSqliteDsn = blueprint.model.tables.some(
+    (t) =>
+      t.sourceMeta?.kind === 'database' &&
+      t.sourceMeta.database?.driver === 'sqlite' &&
+      !(blueprint.dataMode === 'inline_embedded' && t.sourceTableId && cleanedTables[t.sourceTableId]),
+  );
+
+  const exprBlocks: string[] = [];
+  if (needsDataFolder) {
     const exprDoc =
       culture === 'zh-CN'
         ? '/// 首次在 Power BI Desktop 打开后，在“转换数据 -> 管理参数”中改为您的 Excel/CSV 文件夹路径'
         : '/// After opening in Power BI Desktop, update DataFolder under "Transform Data -> Manage Parameters" to your local Excel/CSV folder path';
-    files.set(
-      `${def}/expressions.tmdl`,
-      `${exprDoc}\nexpression DataFolder = "${DATA_FOLDER_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n`,
+    exprBlocks.push(
+      `${exprDoc}\nexpression DataFolder = "${DATA_FOLDER_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]`,
     );
+  }
+  if (needsDbServer) {
+    const serverDoc =
+      culture === 'zh-CN'
+        ? '/// 在 Power BI Desktop “转换数据 -> 管理参数”中填入目标数据库主机（含端口，如 host:5432）'
+        : '/// Update DbServer in "Transform Data -> Manage Parameters" to your read-only database host (include port if needed)';
+    const nameDoc =
+      culture === 'zh-CN'
+        ? '/// 在 Power BI Desktop “转换数据 -> 管理参数”中填入目标数据库名称'
+        : '/// Update DbName in "Transform Data -> Manage Parameters" to your read-only database name';
+    exprBlocks.push(
+      `${serverDoc}\nexpression DbServer = "${DB_SERVER_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]`,
+    );
+    exprBlocks.push(
+      `${nameDoc}\nexpression DbName = "${DB_NAME_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]`,
+    );
+  }
+  if (needsSqliteDsn) {
+    const dsnDoc =
+      culture === 'zh-CN'
+        ? '/// 在 Power BI Desktop 中通过系统 SQLite ODBC 数据源名称（DSN）连接'
+        : '/// Set SqliteDsn to your local SQLite ODBC Data Source Name (DSN) in Power BI Desktop';
+    exprBlocks.push(
+      `${dsnDoc}\nexpression SqliteDsn = "${SQLITE_DSN_PLACEHOLDER}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]`,
+    );
+  }
+  if (exprBlocks.length > 0) {
+    files.set(`${def}/expressions.tmdl`, exprBlocks.join('\n\n') + '\n');
   }
 
   const refOrder: string[] = [];

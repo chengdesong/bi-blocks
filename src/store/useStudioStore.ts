@@ -11,6 +11,12 @@ import type {
   SlotConfig,
   TemplateManifest,
 } from '../types/blueprint';
+import type {
+  DbConnectionProfile,
+  DbQueryPreviewResult,
+  FolderMergeConfig,
+  TableSourceMeta,
+} from '../types/connectors';
 import type { DissectReport } from '../types/dissector';
 import type {
   CopilotActivityItem,
@@ -25,6 +31,7 @@ import type {
   WorkspaceView,
 } from '../types/workspace';
 import { createDemoRawSheets, DEMO_PROJECT_NAME, DEMO_PROJECT_NAME_EN, getDemoMeta } from '../engine/demoData';
+import { mergeFolderFilesToSheet, type FolderMergeOptions } from '../engine/folderMerger';
 import type { ActiveFilters } from '../engine/previewEvaluator';
 import { applyCleaningStepsToRows, buildHeuristicBlueprint, profileRawSheets, profileUploadedFiles } from '../engine/profiler';
 import { resolveTemplate } from '../engine/templates';
@@ -32,12 +39,15 @@ import { detectInitialLocale, persistLocale, t } from '../i18n';
 import { validateAndApplyBlueprintPatch } from '../services/aiClient';
 import { loadAiConfig, loadUserTemplates, saveAiConfig, saveUserTemplates } from '../services/platform';
 import {
+  deleteDbConnection as storageDeleteDbConnection,
   deleteDissection as storageDeleteDissection,
   deleteProject as storageDeleteProject,
+  listDbConnections as storageListDbConnections,
   listDissections as storageListDissections,
   listProjects as storageListProjects,
   loadDissection as storageLoadDissection,
   loadProject as storageLoadProject,
+  saveDbConnection as storageSaveDbConnection,
   saveDissection as storageSaveDissection,
   saveProject as storageSaveProject,
 } from '../services/workspaceStorage';
@@ -56,7 +66,7 @@ function clearAutoSaveTimer(): void {
   }
 }
 
-function generateWorkspaceId(prefix: 'proj' | 'diss' | 'cop'): string {
+function generateWorkspaceId(prefix: 'proj' | 'diss' | 'cop' | 'conn'): string {
   const ts = Date.now().toString(36);
   const rand = Math.random().toString(36).slice(2, 8);
   return `${prefix}_${ts}_${rand}`;
@@ -124,6 +134,11 @@ interface StudioState {
   compareDissectionIds: [string, string] | null;
   userTemplates: TemplateManifest[];
 
+  // Saved DB connections (password-free profiles only)
+  dbConnections: DbConnectionProfile[];
+  dbModalOpen: boolean;
+  editingConnectionId: string | null;
+
   // Copilot history
   copilotHistory: CopilotActivityItem[];
 
@@ -160,6 +175,27 @@ interface StudioState {
 
   loadDemoProject: () => void;
   ingestFiles: (files: Array<{ name: string; bytes: Uint8Array }>) => void;
+  ingestFolderMerge: (
+    folderName: string,
+    files: Array<{ name: string; bytes: Uint8Array }>,
+    options?: FolderMergeOptions,
+  ) => FolderMergeConfig | null;
+  ingestDatabaseTables: (
+    profile: DbConnectionProfile,
+    tables: Array<{
+      tableName: string;
+      schema?: string;
+      objectName?: string;
+      customSql?: string;
+      useNativeQuery?: boolean;
+      preview: DbQueryPreviewResult;
+    }>,
+  ) => void;
+  setDbModalOpen: (open: boolean, editingId?: string | null) => void;
+  saveDbConnectionProfile: (
+    profile: Omit<DbConnectionProfile, 'id' | 'updatedAt'> & { id?: string },
+  ) => Promise<DbConnectionProfile>;
+  deleteDbConnectionProfile: (id: string) => Promise<void>;
   setActiveTableId: (id: string) => void;
   toggleIssueEnabled: (tableId: string, issueId: string) => void;
   setTableRole: (tableId: string, role: SemanticRole) => void;
@@ -322,6 +358,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
     compareDissectionIds: null,
     userTemplates: [],
 
+    dbConnections: [],
+    dbModalOpen: false,
+    editingConnectionId: null,
+
     copilotHistory: [],
 
     aiConfig: loadAiConfig(),
@@ -397,12 +437,13 @@ export const useStudioStore = create<StudioState>((set, get) => {
     },
 
     initPersistentState: async () => {
-      const [tpls, projects, dissections] = await Promise.all([
+      const [tpls, projects, dissections, dbConnections] = await Promise.all([
         loadUserTemplates().catch(() => [] as TemplateManifest[]),
         storageListProjects().catch(() => [] as WorkspaceProjectSummary[]),
         storageListDissections().catch(() => [] as DissectionRecordSummary[]),
+        storageListDbConnections().catch(() => [] as DbConnectionProfile[]),
       ]);
-      set({ userTemplates: tpls, projects, dissections });
+      set({ userTemplates: tpls, projects, dissections, dbConnections });
     },
 
     createNewProject: async (name) => {
@@ -659,6 +700,174 @@ export const useStudioStore = create<StudioState>((set, get) => {
         });
         scheduleAutoSave();
         get().showToast(t(locale, 'store.filesParsed', { count: plan.tables.length }));
+      } catch (err) {
+        const msg = t(locale, 'store.fileParseErr', {
+          message: err instanceof Error ? err.message : String(err),
+        });
+        set({ lastError: msg });
+        get().showToast(msg);
+      }
+    },
+
+    setDbModalOpen: (open, editingId = null) =>
+      set({ dbModalOpen: open, editingConnectionId: open ? editingId : null }),
+
+    saveDbConnectionProfile: async (input) => {
+      const saved = await storageSaveDbConnection({
+        id: input.id?.trim() || generateWorkspaceId('conn'),
+        name: input.name.trim() || `${input.driver.toUpperCase()} Connection`,
+        driver: input.driver,
+        host: input.host.trim(),
+        port: input.port,
+        database: input.database.trim(),
+        username: input.username.trim(),
+        sslMode: input.sslMode,
+        ...(input.sqliteFileName ? { sqliteFileName: input.sqliteFileName } : {}),
+        updatedAt: new Date().toISOString(),
+      });
+      const dbConnections = await storageListDbConnections();
+      set({ dbConnections });
+      return saved;
+    },
+
+    deleteDbConnectionProfile: async (id) => {
+      await storageDeleteDbConnection(id);
+      const dbConnections = await storageListDbConnections();
+      set({ dbConnections });
+    },
+
+    ingestFolderMerge: (folderName, files, options = {}) => {
+      const locale = get().locale;
+      const culture = locale === 'zh' ? 'zh-CN' : 'en-US';
+      set({ lastError: null });
+      try {
+        const merged = mergeFolderFilesToSheet(files, { ...options, folderName });
+        const sourceMeta: TableSourceMeta = {
+          kind: 'folder_merge',
+          folderMerge: merged.config,
+        };
+        const { plan, rawTables } = profileRawSheets(
+          [{ ...merged.sheet, sourceMeta }],
+          'folder_merge',
+        );
+        if (plan.tables.length === 0) {
+          const msg = t(locale, 'store.noValidSheets');
+          set({ lastError: msg });
+          get().showToast(msg);
+          return null;
+        }
+        const cleanedTables = buildCleanedMap(plan, rawTables);
+        const projName = folderName.trim() || t(locale, 'store.defaultProjectName');
+        const bp = buildHeuristicBlueprint(plan, cleanedTables, {
+          projectName: projName,
+          templateIds: get().selectedTemplateIds,
+          themeId: get().selectedThemeId,
+          dataMode: 'local_folder',
+          extractConformedDims: get().extractConformedDims,
+          culture,
+        });
+        set({
+          projectName: projName,
+          dataMode: 'local_folder',
+          activeProjectSourceOrigin: 'folder_merge',
+          cleaningPlan: plan,
+          rawTables,
+          cleanedTables,
+          activeTableId: plan.tables[0]?.id ?? null,
+          blueprint: bp,
+          undoStack: [],
+          redoStack: [],
+          selectedPageIndex: 0,
+          selectedSlotKey: null,
+          activeFilters: {},
+          wizardStep: 2,
+          lastError: null,
+        });
+        scheduleAutoSave();
+        get().showToast(
+          t(locale, 'store.folderMerged', {
+            count: merged.config.fileCount,
+            rows: cleanedTables[plan.tables[0].id]?.cleanedRowCount ?? 0,
+          }),
+        );
+        return merged.config;
+      } catch (err) {
+        const msg = t(locale, 'store.fileParseErr', {
+          message: err instanceof Error ? err.message : String(err),
+        });
+        set({ lastError: msg });
+        get().showToast(msg);
+        return null;
+      }
+    },
+
+    ingestDatabaseTables: (profile, items) => {
+      const locale = get().locale;
+      const culture = locale === 'zh' ? 'zh-CN' : 'en-US';
+      set({ lastError: null });
+      try {
+        if (items.length === 0) return;
+        const sheets = items.map((item) => {
+          const header = item.preview.columns.map((c) => c.name);
+          const matrix: unknown[][] = [header, ...item.preview.rows];
+          const sourceMeta: TableSourceMeta = {
+            kind: 'database',
+            database: {
+              driver: profile.driver,
+              connectionName: profile.name,
+              ...(item.schema ? { schema: item.schema } : {}),
+              ...(item.objectName ? { objectName: item.objectName } : {}),
+              ...(item.customSql ? { customSql: item.customSql } : {}),
+              useNativeQuery: Boolean(item.useNativeQuery && item.customSql),
+            },
+          };
+          return {
+            fileName: `${profile.name}.db`,
+            sheetName: item.tableName,
+            fileFormat: 'csv' as const,
+            encoding: 'utf-8',
+            matrix,
+            verticalMerges: [],
+            sourceMeta,
+          };
+        });
+        const { plan, rawTables } = profileRawSheets(sheets, 'database');
+        if (plan.tables.length === 0) {
+          const msg = t(locale, 'store.noValidSheets');
+          set({ lastError: msg });
+          get().showToast(msg);
+          return;
+        }
+        const cleanedTables = buildCleanedMap(plan, rawTables);
+        const projName = profile.name.trim() || profile.database || t(locale, 'store.defaultProjectName');
+        const bp = buildHeuristicBlueprint(plan, cleanedTables, {
+          projectName: projName,
+          templateIds: get().selectedTemplateIds,
+          themeId: get().selectedThemeId,
+          dataMode: 'local_folder',
+          extractConformedDims: get().extractConformedDims,
+          culture,
+        });
+        set({
+          projectName: projName,
+          dataMode: 'local_folder',
+          activeProjectSourceOrigin: 'database',
+          cleaningPlan: plan,
+          rawTables,
+          cleanedTables,
+          activeTableId: plan.tables[0]?.id ?? null,
+          blueprint: bp,
+          undoStack: [],
+          redoStack: [],
+          selectedPageIndex: 0,
+          selectedSlotKey: null,
+          activeFilters: {},
+          wizardStep: 2,
+          dbModalOpen: false,
+          lastError: null,
+        });
+        scheduleAutoSave();
+        get().showToast(t(locale, 'store.dbTablesLoaded', { count: plan.tables.length }));
       } catch (err) {
         const msg = t(locale, 'store.fileParseErr', {
           message: err instanceof Error ? err.message : String(err),

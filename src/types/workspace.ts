@@ -8,7 +8,7 @@ import type { DissectReport } from './dissector';
 
 export type WorkspaceView = 'project' | 'dissection' | 'templates';
 export type ProjectStageTab = 'data' | 'model' | 'canvas' | 'export';
-export type ProjectSourceOrigin = 'blank' | 'demo' | 'files' | 'legacy_rebuild';
+export type ProjectSourceOrigin = 'blank' | 'demo' | 'files' | 'folder_merge' | 'database' | 'legacy_rebuild';
 
 export interface WorkspaceProjectSummary {
   id: string;
